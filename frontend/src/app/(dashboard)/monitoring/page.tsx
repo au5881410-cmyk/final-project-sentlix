@@ -3,7 +3,7 @@
 import { API_URL, apiFetch as fetch, getCachedData, setCachedData } from "@/lib/api";
 
 import { useEffect, useState } from "react";
-import { Activity, Cpu, HardDrive, Network, Server, Zap } from "lucide-react";
+import { Activity, Cpu, HardDrive, Network, Pause, Play, Server, Zap } from "lucide-react";
 import {
   LineChart,
   Line,
@@ -34,6 +34,7 @@ interface SystemHealth {
 export default function MonitoringPage() {
   const [metrics, setMetrics] = useState<SystemMetric[]>(() => getCachedData<SystemMetric[]>("/api/monitoring/metrics") ?? []);
   const [health, setHealth] = useState<SystemHealth | null>(() => getCachedData<SystemHealth>("/api/monitoring/health"));
+  const [streamPaused, setStreamPaused] = useState(false);
 
   useEffect(() => {
     const fetchData = () => {
@@ -59,10 +60,13 @@ export default function MonitoringPage() {
         .catch(console.error);
     };
 
-    fetchData();
-    const interval = setInterval(fetchData, 8000);
-    return () => clearInterval(interval);
-  }, []);
+    if (!streamPaused) {
+      fetchData();
+      const interval = setInterval(fetchData, 8000);
+      return () => clearInterval(interval);
+    }
+    return undefined;
+  }, [streamPaused]);
 
   const handleCardMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -105,9 +109,19 @@ export default function MonitoringPage() {
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 Infrastructure Monitoring
               </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200 whitespace-nowrap shadow-2xs">
-                <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-                Live · 5s Stream
+              <span
+                aria-live="polite"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap shadow-2xs ${
+                  streamPaused
+                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                    : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-full ${streamPaused ? "bg-amber-500" : "bg-emerald-500 animate-pulse"}`}
+                />
+                {streamPaused ? "Stream Paused" : "Live · 8s Stream"}
               </span>
             </div>
             <p className="text-xs text-muted mt-1 leading-relaxed">
@@ -115,6 +129,25 @@ export default function MonitoringPage() {
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setStreamPaused((prev) => !prev)}
+          aria-pressed={streamPaused}
+          className="relative z-10 inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1.5 rounded-md border border-border bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs shrink-0"
+        >
+          {streamPaused ? (
+            <>
+              <Play className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+              <span>Resume stream</span>
+            </>
+          ) : (
+            <>
+              <Pause className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+              <span>Pause stream</span>
+            </>
+          )}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -313,12 +346,12 @@ function StatCard({
 
       <div className="relative z-10">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">{title}</h3>
-        <p className="text-2xl font-bold font-mono text-foreground group-hover:translate-x-0.5 transition-transform duration-300">
+        <p className="text-2xl font-bold font-mono tabular-nums text-foreground group-hover:translate-x-0.5 transition-transform duration-300">
           {value}
         </p>
         <p className="text-xs text-muted mt-1.5">{subtitle}</p>
       </div>
-      <div className={`relative z-10 p-2 rounded-lg transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 ${style.iconBg}`}>
+      <div aria-hidden="true" className={`relative z-10 p-2 rounded-lg transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 ${style.iconBg}`}>
         {icon}
       </div>
     </div>

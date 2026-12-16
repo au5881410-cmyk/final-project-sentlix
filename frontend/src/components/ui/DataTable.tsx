@@ -12,34 +12,51 @@ interface DataTableProps<T> {
   columns: Column<T>[];
   keyExtractor: (row: T) => string | number;
   onRowClick?: (row: T) => void;
+  emptyMessage?: string;
 }
 
-export function DataTable<T>({ data, columns, keyExtractor, onRowClick }: DataTableProps<T>) {
+export function DataTable<T>({
+  data,
+  columns,
+  keyExtractor,
+  onRowClick,
+  emptyMessage = "No data available",
+}: DataTableProps<T>) {
   return (
-    <div className="w-full overflow-x-auto bg-surface border-sentinel rounded-lg shadow-sm">
-      <table className="w-full text-sm text-left">
-        <thead className="text-xs text-muted uppercase bg-background border-b border-border">
+    <div className="w-full overflow-x-auto">
+      <table className="w-full text-xs sm:text-sm text-left">
+        <thead className="text-[11px] text-muted uppercase tracking-wider bg-slate-50/80 border-b border-border">
           <tr>
             {columns.map((col, i) => (
-              <th key={i} className={cn("px-4 py-3 font-semibold", col.className)}>
+              <th key={i} scope="col" className={cn("px-4 py-3 font-semibold whitespace-nowrap", col.className)}>
                 {col.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
-          {data.map((row, i) => (
+        <tbody className="divide-y divide-border bg-white">
+          {data.map((row) => (
             <tr
               key={keyExtractor(row)}
-              onClick={() => onRowClick?.(row)}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              tabIndex={onRowClick ? 0 : undefined}
+              onKeyDown={
+                onRowClick
+                  ? (event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onRowClick(row);
+                      }
+                    }
+                  : undefined
+              }
               className={cn(
-                "border-b border-border/50 hover:bg-background/50 transition-colors",
-                onRowClick ? "cursor-pointer" : "",
-                i === data.length - 1 ? "border-none" : ""
+                "hover:bg-slate-50/80 transition-colors",
+                onRowClick ? "cursor-pointer" : ""
               )}
             >
               {columns.map((col, j) => (
-                <td key={j} className={cn("px-4 py-3", col.className)}>
+                <td key={j} className={cn("px-4 py-3 align-middle", col.className)}>
                   {typeof col.accessor === "function" ? col.accessor(row) : (row[col.accessor] as ReactNode)}
                 </td>
               ))}
@@ -47,8 +64,8 @@ export function DataTable<T>({ data, columns, keyExtractor, onRowClick }: DataTa
           ))}
           {data.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-8 text-center text-muted">
-                No data available
+              <td colSpan={columns.length} className="px-4 py-10 text-center text-xs text-muted">
+                {emptyMessage}
               </td>
             </tr>
           )}

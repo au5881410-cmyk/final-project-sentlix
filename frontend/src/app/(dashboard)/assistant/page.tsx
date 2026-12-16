@@ -117,7 +117,7 @@ export default function AssistantPage() {
       setMessages(prev => [...prev, {
         id: `msg-${messageIdRef.current}`,
         role: "assistant",
-        content: "⚠️ Failed to communicate with SentinelX AI assistant API backend."
+        content: "Unable to communicate with the SentinelX AI assistant API backend. Please verify the service is running and try again."
       }]);
     } finally {
       setIsLoading(false);

@@ -55,3 +55,6 @@ next-env.d.ts
 Thumbs.db
 .vscode/
 .idea/
+
+agent/ui-ux-pro-max-skill/
+.agents/

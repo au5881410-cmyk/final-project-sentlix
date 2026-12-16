@@ -1213,15 +1213,20 @@ export default function SettingsPage() {
                 <button
                   key={scope}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => toggleScope(scope)}
-                  className={`text-[11px] font-mono px-2 py-0.5 rounded-md border transition-colors ${
+                  className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-md border transition-colors ${
                     selected
                       ? "bg-indigo-600 text-white border-indigo-600"
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:border-indigo-300"
                   }`}
                 >
-                  {selected ? "✓ " : "+ "}
-                  {scope}
+                  {selected ? (
+                    <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Plus className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{scope}</span>
                 </button>
               );
             })}
