@@ -106,12 +106,6 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
   const [benchmarkSummary, setBenchmarkSummary] = useState<BenchmarkSummary | null>(null);
   const [benchmarkRows, setBenchmarkRows] = useState<BenchmarkVectorResult[]>([]);
 
-  const handleCardMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
-  };
-
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
@@ -263,23 +257,10 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
   };
 
   return (
-    <section
-      onMouseMove={handleCardMouseMove}
-      className="relative overflow-hidden group rounded-2xl border border-border hover:border-rose-300 bg-surface shadow-xs hover:shadow-md transition-all duration-300"
-      aria-label="Attack testing and intrusion simulation platform"
-    >
-      <div
-        className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        style={{
-          background:
-            "radial-gradient(360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(225, 29, 72, 0.06), transparent 80%)",
-        }}
-      />
-      <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-rose-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 bg-white">
+    <section className="ds-panel" aria-label="Attack testing and intrusion simulation platform">
+      <div className="flex flex-col justify-between gap-3 p-panel sm:flex-row sm:items-center">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200/80 shrink-0 group-hover:scale-105 group-hover:-rotate-6 transition-transform duration-300">
+          <div className="shrink-0 rounded-lg bg-destructive/10 p-2 text-critical-foreground">
             <Zap className="h-4 w-4" />
           </div>
           <div className="min-w-0">
@@ -294,7 +275,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                 RF-IDS Stress & Benchmark
               </span>
             </div>
-            <p className="text-xs text-muted mt-0.5 leading-relaxed">
+            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
               Replay MITRE attack vectors, craft custom flow payloads, or run full 10-vector ML detection benchmarks
             </p>
           </div>
@@ -304,20 +285,16 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
           onClick={togglePanel}
           aria-expanded={open}
           aria-controls="traffic-simulator-form"
-          className={`shrink-0 flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all shadow-2xs ${
-            open
-              ? "bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300"
-              : "bg-red-600 text-white hover:bg-red-700 hover:scale-[1.02]"
-          }`}
+          className={`ds-button shrink-0 ${open ? "ds-button-quiet" : "ds-button-secondary"}`}
         >
           <Zap className="h-3.5 w-3.5" /> {open ? "Close Attack Lab" : "Open Attack Testing Lab"}
         </button>
       </div>
 
       {open && (
-        <div id="traffic-simulator-form" className="relative z-10 space-y-5 border-t border-border bg-slate-50/40 p-5">
+        <div id="traffic-simulator-form" className="space-y-panel border-t border-border bg-background p-panel">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap items-center gap-1 bg-white p-1 rounded-xl border border-border shadow-2xs">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1">
               {[
                 { id: "scenarios", label: "Scenario Replay", icon: Crosshair },
                 { id: "custom", label: "Custom Vector Lab", icon: Sliders },
@@ -333,7 +310,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       active
                         ? "bg-rose-600 text-white shadow-2xs"
-                        : "text-muted hover:text-foreground hover:bg-gray-50"
+                        : "text-muted-foreground hover:text-foreground hover:bg-gray-50"
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -343,13 +320,13 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
               })}
             </div>
 
-            <span className="text-[11px] text-muted font-medium">
+            <span className="text-[11px] text-muted-foreground font-medium">
               Safe synthetic telemetry — no external packets leave the sandbox
             </span>
           </div>
 
           {labTab === "scenarios" && (
-            <div className="bg-white rounded-xl border border-border p-4 sm:p-5 space-y-4 shadow-2xs">
+            <div className="ds-panel space-y-panel p-panel">
               <form onSubmit={simulateScenario} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                 <label className="md:col-span-5 space-y-1.5 text-xs font-semibold text-gray-700">
                   <span>MITRE Attack Scenario</span>
@@ -361,7 +338,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                       setScenarioId(event.target.value);
                       if (selected) setTarget(selected.target);
                     }}
-                    className="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-normal text-gray-900 disabled:opacity-50 focus:border-rose-500 focus:outline-none"
+                    className="ds-input block w-full font-normal"
                   >
                     {loading && <option>Loading scenarios...</option>}
                     {!loading && scenarios.length === 0 && <option>No scenarios available</option>}
@@ -382,7 +359,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                     onChange={(event) => setTarget(event.target.value)}
                     disabled={simulating || !scenarioId}
                     placeholder="IP address, hostname or service"
-                    className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-normal text-gray-900 disabled:opacity-50 focus:border-rose-500 focus:outline-none"
+                    className="ds-input block w-full font-normal"
                   />
                 </label>
 
@@ -392,7 +369,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                     value={burstCount}
                     onChange={(e) => setBurstCount(Number(e.target.value))}
                     disabled={simulating}
-                    className="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-normal text-gray-900"
+                    className="ds-input block w-full font-normal"
                   >
                     <option value={1}>1x Single Event</option>
                     <option value={3}>3x Rapid Burst</option>
@@ -405,7 +382,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                   <button
                     type="submit"
                     disabled={loading || simulating || !scenarioId || !target.trim()}
-                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 transition-all shadow-2xs"
+                    className="ds-button ds-button-danger w-full"
                   >
                     {simulating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5 fill-current" />}
                     <span>{simulating ? "Firing..." : "Launch Attack"}</span>
@@ -454,16 +431,16 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
           )}
 
           {labTab === "custom" && (
-            <form onSubmit={simulateCustomVector} className="bg-white rounded-xl border border-border p-4 sm:p-5 space-y-4 shadow-2xs">
+            <form onSubmit={simulateCustomVector} className="ds-panel space-y-panel p-panel">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
                 <div>
                   <h3 className="text-xs font-bold text-foreground">Custom Adversarial Flow Vector Crafting</h3>
-                  <p className="text-[11px] text-muted mt-0.5">
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
                     Adjust ML network telemetry features manually to test edge-case detection boundaries
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-muted mr-1">Quick Templates:</span>
+                  <span className="text-[11px] text-muted-foreground mr-1">Quick Templates:</span>
                   {[
                     { key: "dos" as const, label: "Volumetric DoS" },
                     { key: "scan" as const, label: "Stealth Scan" },
@@ -518,7 +495,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs font-medium">
                     <span className="text-slate-700">Failed Logins</span>
-                    <span className="font-mono text-amber-600 font-bold">{failedLogins}</span>
+                    <span className="font-mono text-warning-foreground font-bold">{failedLogins}</span>
                   </div>
                   <input
                     type="range"
@@ -603,7 +580,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                   <button
                     type="submit"
                     disabled={simulating || !customTarget.trim()}
-                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 transition-all shadow-2xs"
+                    className="ds-button ds-button-danger w-full"
                   >
                     {simulating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sliders className="h-3.5 w-3.5" />}
                     <span>{simulating ? "Evaluating..." : "Test Crafted Vector"}</span>
@@ -614,14 +591,14 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
           )}
 
           {labTab === "benchmark" && (
-            <div className="bg-white rounded-xl border border-border p-4 sm:p-5 space-y-4 shadow-2xs">
+            <div className="ds-panel space-y-panel p-panel">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-border/60 pb-3.5">
                 <div>
                   <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
                     <Gauge className="w-4 h-4 text-primary" />
                     Automated Adversarial Detection & Throughput Benchmark
                   </h3>
-                  <p className="text-[11px] text-muted mt-0.5">
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
                     Tests 10 multi-class telemetry vectors (DoS, Brute Force, Port Scan, Normal) to benchmark precision & latency
                   </p>
                 </div>
@@ -646,7 +623,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                     type="button"
                     onClick={runBenchmarkSuite}
                     disabled={benchmarkRunning}
-                    className="flex items-center gap-1.5 rounded-lg bg-primary hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition-all shadow-2xs disabled:opacity-50"
+                    className="ds-button ds-button-secondary"
                   >
                     {benchmarkRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
                     <span>{benchmarkRunning ? "Running Suite..." : "Run 10-Vector Benchmark"}</span>
@@ -698,7 +675,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
 
                   <div className="overflow-x-auto border border-border rounded-xl">
                     <table className="w-full text-xs text-left">
-                      <thead className="bg-slate-50 text-[11px] uppercase text-muted border-b border-border">
+                      <thead className="bg-slate-50 text-[11px] uppercase text-muted-foreground border-b border-border">
                         <tr>
                           <th className="px-3.5 py-2.5 font-semibold">Attack Vector</th>
                           <th className="px-3.5 py-2.5 font-semibold">MITRE</th>
@@ -713,11 +690,11 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                         {benchmarkRows.map((row) => (
                           <tr key={row.id} className="hover:bg-slate-50/80">
                             <td className="px-3.5 py-2 font-medium text-foreground">{row.name}</td>
-                            <td className="px-3.5 py-2 font-mono text-[11px] text-muted">{row.mitre_id}</td>
+                            <td className="px-3.5 py-2 font-mono text-[11px] text-muted-foreground">{row.mitre_id}</td>
                             <td className="px-3.5 py-2 font-mono text-slate-700">{row.expected}</td>
                             <td className="px-3.5 py-2 font-semibold text-slate-900">{row.predicted}</td>
                             <td className="px-3.5 py-2 font-mono">{row.confidence}%</td>
-                            <td className="px-3.5 py-2 font-mono text-muted">{row.inference_ms}ms</td>
+                            <td className="px-3.5 py-2 font-mono text-muted-foreground">{row.inference_ms}ms</td>
                             <td className="px-3.5 py-2 text-right">
                               {row.matched ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
@@ -752,7 +729,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-rose-600" />
+                  <ShieldAlert className="w-4 h-4 text-critical-foreground" />
                   <span className="text-xs font-bold text-slate-900">
                     {lastResult.scenario} → <code className="font-mono text-primary">{lastResult.target}</code>
                   </span>
@@ -773,7 +750,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                     {(lastResult.analysis.confidence * 100).toFixed(1)}% confidence
                   </span>
                   {typeof lastResult.avg_inference_ms === "number" && (
-                    <span className="text-[11px] font-mono text-muted">
+                    <span className="text-[11px] font-mono text-muted-foreground">
                       ({lastResult.avg_inference_ms}ms inference · {lastResult.burst_count || 1}x waves)
                     </span>
                   )}
@@ -817,7 +794,7 @@ export function TrafficSimulator({ onComplete }: { onComplete: () => void }) {
                 </div>
               )}
 
-              <div className="text-[11px] text-muted flex items-center gap-1.5">
+              <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-slate-400" />
                 {lastResult.logged
                   ? `${lastResult.logged_count || 1} simulated threat event(s) & SOC alert(s) persisted to live monitoring feed.`

@@ -1,6 +1,7 @@
 "use client";
 
 import { API_URL, apiFetch as fetch, getCachedData, setCachedData } from "@/lib/api";
+import { StatCard } from "@/components/ui/StatCard";
 
 import { useEffect, useState } from "react";
 import { Activity, Cpu, HardDrive, Network, Pause, Play, Server, Zap } from "lucide-react";
@@ -68,292 +69,184 @@ export default function MonitoringPage() {
     return undefined;
   }, [streamPaused]);
 
-  const handleCardMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
-  };
-
-  if (!metrics.length || !health) {
-    return (
-      <div className="max-w-7xl mx-auto p-12 text-center text-muted flex flex-col items-center gap-3">
-        <Activity className="w-6 h-6 animate-pulse text-primary" />
-        <span className="text-sm font-medium">Loading monitoring telemetry...</span>
-      </div>
-    );
-  }
-
   const latest = metrics[metrics.length - 1];
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-fade-in">
-      <div
-        onMouseMove={handleCardMouseMove}
-        className="relative overflow-hidden group flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-surface border border-border hover:border-emerald-400/60 p-6 rounded-2xl shadow-xs hover:shadow-lg hover:shadow-emerald-500/5 hover:-translate-y-0.5 transition-all duration-300 ease-out"
-      >
-        <div
-          className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-          style={{
-            background:
-              "radial-gradient(350px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(16, 185, 129, 0.08), transparent 80%)",
-          }}
-        />
-        <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-emerald-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-        <div className="flex items-start sm:items-center gap-3.5 relative z-10 min-w-0">
-          <div className="p-3 bg-emerald-50 border border-emerald-200/80 rounded-xl text-emerald-600 shrink-0 shadow-inner group-hover:scale-105 group-hover:-rotate-6 transition-transform duration-300">
-            <Activity className="w-6 h-6" />
+    <div className="mx-auto max-w-7xl space-y-panel pb-12">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+            <Activity className="size-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Infrastructure Monitoring
-              </h1>
-              <span
-                aria-live="polite"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap shadow-2xs ${
-                  streamPaused
-                    ? "bg-amber-50 text-amber-800 border-amber-200"
-                    : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`w-2 h-2 rounded-full ${streamPaused ? "bg-amber-500" : "bg-emerald-500 animate-pulse"}`}
-                />
-                {streamPaused ? "Stream Paused" : "Live · 8s Stream"}
-              </span>
-            </div>
-            <p className="text-xs text-muted mt-1 leading-relaxed">
-              Real-time compute, memory, network throughput, and API gateway latency telemetry.
-            </p>
+            <h1 className="ds-page-heading">Infrastructure Monitoring</h1>
+            <p className="mt-0.5 text-xs text-muted-foreground">Track system health, resource usage, network traffic, and API latency.</p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setStreamPaused((prev) => !prev)}
-          aria-pressed={streamPaused}
-          className="relative z-10 inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1.5 rounded-md border border-border bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs shrink-0"
-        >
-          {streamPaused ? (
-            <>
-              <Play className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-              <span>Resume stream</span>
-            </>
-          ) : (
-            <>
-              <Pause className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
-              <span>Pause stream</span>
-            </>
-          )}
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="System Status"
-          value={health.status}
-          icon={<Server className="w-4 h-4" />}
-          subtitle={`Uptime: ${health.uptime}`}
-          accent="emerald"
-          onMouseMove={handleCardMouseMove}
-        />
-        <StatCard
-          title="API Latency"
-          value={`${latest.api_latency}ms`}
-          icon={<Zap className="w-4 h-4" />}
-          subtitle="Avg Response Time"
-          accent="amber"
-          onMouseMove={handleCardMouseMove}
-        />
-        <StatCard
-          title="Active Containers"
-          value={health.active_containers.toString()}
-          icon={<HardDrive className="w-4 h-4" />}
-          subtitle="Docker Services"
-          accent="blue"
-          onMouseMove={handleCardMouseMove}
-        />
-        <StatCard
-          title="Error Rate"
-          value={health.error_rate}
-          icon={<Activity className="w-4 h-4" />}
-          subtitle="Last 5 minutes"
-          accent="rose"
-          onMouseMove={handleCardMouseMove}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-blue-400/80 p-5 sm:p-6 rounded-2xl shadow-xs hover:shadow-lg hover:shadow-blue-500/10 hover:-translate-y-1 transition-all duration-300 ease-out"
-        >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(350px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(14, 165, 233, 0.08), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-sky-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-          <div className="relative z-10">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-sky-50 text-sky-600 border border-sky-200/80 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300">
-                  <Cpu className="w-4 h-4" />
-                </span>
-                Resource Usage
-              </h2>
-              <div className="flex items-center gap-2 text-xs font-mono">
-                <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">
-                  CPU {latest.cpu_usage}%
-                </span>
-                <span className="px-2 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200">
-                  MEM {latest.memory_usage}%
-                </span>
-              </div>
-            </div>
-            <div className="h-[300px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={metrics}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-                  <XAxis dataKey="timeLabel" stroke="#9ca3af" fontSize={12} tickMargin={10} minTickGap={30} />
-                  <YAxis stroke="#9ca3af" fontSize={12} domain={[0, 100]} tickFormatter={(val) => `${val}%`} />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e5e7eb' }}
-                    itemStyle={{ fontSize: '14px' }}
-                  />
-                  <Legend />
-                  <Line type="monotone" name="CPU Usage (%)" dataKey="cpu_usage" stroke="#0ea5e9" strokeWidth={2} dot={false} activeDot={{ r: 6 }} />
-                  <Line type="monotone" name="Memory Usage (%)" dataKey="memory_usage" stroke="#8b5cf6" strokeWidth={2} dot={false} activeDot={{ r: 6 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+        {latest && health && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              role="status"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                streamPaused
+                  ? "border-warning/25 bg-warning/5 text-warning-foreground"
+                  : "border-success/25 bg-success/5 text-success-foreground"
+              }`}
+            >
+              <span aria-hidden="true" className={`size-2 rounded-full ${streamPaused ? "bg-warning" : "bg-success"}`} />
+              {streamPaused ? "Stream paused" : "Live · 8s refresh"}
+            </span>
+            <button type="button" onClick={() => setStreamPaused((prev) => !prev)} className="ds-button ds-button-secondary">
+              {streamPaused ? (
+                <>
+                  <Play className="size-4" aria-hidden="true" />
+                  Resume stream
+                </>
+              ) : (
+                <>
+                  <Pause className="size-4" aria-hidden="true" />
+                  Pause stream
+                </>
+              )}
+            </button>
           </div>
-        </div>
+        )}
+      </header>
 
-        <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-emerald-400/80 p-5 sm:p-6 rounded-2xl shadow-xs hover:shadow-lg hover:shadow-emerald-500/10 hover:-translate-y-1 transition-all duration-300 ease-out"
-        >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(350px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(16, 185, 129, 0.08), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-emerald-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
+      {latest && health ? (
+        <>
+          <section aria-label="System health metrics" className="grid gap-3 min-[30rem]:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              title="System status"
+              value={health.status}
+              icon={<Server className="size-4 text-success-foreground" />}
+              subtitle={`Uptime: ${health.uptime}`}
+            />
+            <StatCard
+              title="API latency"
+              value={`${latest.api_latency} ms`}
+              icon={<Zap className="size-4 text-warning-foreground" />}
+              subtitle="Average response time"
+            />
+            <StatCard
+              title="Active containers"
+              value={health.active_containers}
+              icon={<HardDrive className="size-4 text-primary" />}
+              subtitle="Docker services"
+            />
+            <StatCard
+              title="Error rate"
+              value={health.error_rate}
+              icon={<Activity className="size-4 text-critical-foreground" />}
+              subtitle="Last 5 minutes"
+            />
+          </section>
 
-          <div className="relative z-10">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/80 group-hover:scale-110 group-hover:-rotate-6 transition-transform duration-300">
-                  <Network className="w-4 h-4" />
-                </span>
-                Network Traffic
-              </h2>
-              <div className="flex items-center gap-2 text-xs font-mono">
-                <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  RX {latest.network_rx} MB/s
-                </span>
-                <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                  TX {latest.network_tx} MB/s
-                </span>
-              </div>
-            </div>
-            <div className="h-[300px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={metrics}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-                  <XAxis dataKey="timeLabel" stroke="#9ca3af" fontSize={12} tickMargin={10} minTickGap={30} />
-                  <YAxis stroke="#9ca3af" fontSize={12} tickFormatter={(val) => `${val} MB/s`} />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e5e7eb' }}
-                    itemStyle={{ fontSize: '14px' }}
-                  />
-                  <Legend />
-                  <Line type="monotone" name="Network RX (MB/s)" dataKey="network_rx" stroke="#10b981" strokeWidth={2} dot={false} activeDot={{ r: 6 }} />
-                  <Line type="monotone" name="Network TX (MB/s)" dataKey="network_tx" stroke="#f59e0b" strokeWidth={2} dot={false} activeDot={{ r: 6 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <MetricChart
+              headingId="resource-usage-heading"
+              title="Resource usage"
+              icon={<Cpu className="size-4" />}
+              metrics={metrics}
+              unit="%"
+              domain={[0, 100]}
+              series={[
+                { key: "cpu_usage", label: "CPU", color: "var(--color-primary)" },
+                { key: "memory_usage", label: "Memory", color: "var(--color-info-foreground)", dash: "5 3" },
+              ]}
+            />
+            <MetricChart
+              headingId="network-traffic-heading"
+              title="Network traffic"
+              icon={<Network className="size-4" />}
+              metrics={metrics}
+              unit=" MB/s"
+              series={[
+                { key: "network_rx", label: "Received", color: "var(--color-success-foreground)" },
+                { key: "network_tx", label: "Transmitted", color: "var(--color-warning-foreground)", dash: "5 3" },
+              ]}
+            />
           </div>
+        </>
+      ) : (
+        <div role="status" className="ds-panel flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground">
+          <Activity className="size-5 text-primary motion-safe:animate-pulse" aria-hidden="true" />
+          Loading monitoring telemetry…
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
-const ACCENT_MAP = {
-  emerald: {
-    borderHover: "hover:border-emerald-400/80 hover:shadow-emerald-500/10",
-    glow: "rgba(16, 185, 129, 0.09)",
-    bar: "via-emerald-500",
-    iconBg: "bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white",
-  },
-  amber: {
-    borderHover: "hover:border-amber-400/80 hover:shadow-amber-500/10",
-    glow: "rgba(245, 158, 11, 0.09)",
-    bar: "via-amber-500",
-    iconBg: "bg-amber-50 text-amber-600 group-hover:bg-amber-600 group-hover:text-white",
-  },
-  blue: {
-    borderHover: "hover:border-blue-400/80 hover:shadow-blue-500/10",
-    glow: "rgba(37, 99, 235, 0.09)",
-    bar: "via-blue-500",
-    iconBg: "bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white",
-  },
-  rose: {
-    borderHover: "hover:border-rose-400/80 hover:shadow-rose-500/10",
-    glow: "rgba(244, 63, 94, 0.09)",
-    bar: "via-rose-500",
-    iconBg: "bg-rose-50 text-rose-600 group-hover:bg-rose-600 group-hover:text-white",
-  },
-};
+interface MetricSeries {
+  key: Exclude<keyof SystemMetric, "time">;
+  label: string;
+  color: string;
+  dash?: string;
+}
 
-function StatCard({
+function MetricChart({
+  headingId,
   title,
-  value,
   icon,
-  subtitle,
-  accent,
-  onMouseMove,
+  metrics,
+  unit,
+  domain,
+  series,
 }: {
+  headingId: string;
   title: string;
-  value: string;
   icon: React.ReactNode;
-  subtitle: string;
-  accent: keyof typeof ACCENT_MAP;
-  onMouseMove: (e: React.MouseEvent<HTMLElement>) => void;
+  metrics: SystemMetric[];
+  unit: string;
+  domain?: [number, number];
+  series: MetricSeries[];
 }) {
-  const style = ACCENT_MAP[accent];
-  return (
-    <div
-      onMouseMove={onMouseMove}
-      className={`relative overflow-hidden group bg-surface border border-border ${style.borderHover} p-5 rounded-xl shadow-xs hover:shadow-lg hover:-translate-y-1.5 transition-all duration-300 ease-out flex items-start justify-between`}
-    >
-      <div
-        className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        style={{
-          background: `radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), ${style.glow}, transparent 80%)`,
-        }}
-      />
-      <div className={`absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent ${style.bar} to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center`} />
+  const latest = metrics[metrics.length - 1];
 
-      <div className="relative z-10">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">{title}</h3>
-        <p className="text-2xl font-bold font-mono tabular-nums text-foreground group-hover:translate-x-0.5 transition-transform duration-300">
-          {value}
-        </p>
-        <p className="text-xs text-muted mt-1.5">{subtitle}</p>
+  return (
+    <section aria-labelledby={headingId} className="ds-panel min-w-0 p-control sm:p-panel">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 id={headingId} className="flex items-center gap-2 text-sm font-semibold">
+          <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">{icon}</span>
+          {title}
+        </h2>
+        <ul className="flex flex-wrap items-center gap-2">
+          {series.map(({ key, label, color }) => (
+            <li key={key} className="rounded-md border border-border bg-muted px-2 py-1 text-xs font-semibold" style={{ color }}>
+              {label} <span className="font-mono tabular-nums">{latest[key]}{unit}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <div aria-hidden="true" className={`relative z-10 p-2 rounded-lg transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 ${style.iconBg}`}>
-        {icon}
+      <div className="h-64 min-w-0 sm:h-72">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={metrics} margin={{ top: 4, right: 8 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+            <XAxis dataKey="timeLabel" stroke="var(--color-muted-foreground)" fontSize={11} tickMargin={8} minTickGap={20} />
+            <YAxis stroke="var(--color-muted-foreground)" fontSize={11} width={54} domain={domain} tickFormatter={(value) => `${value}${unit}`} />
+            <Tooltip
+              contentStyle={{ backgroundColor: "var(--color-card)", borderRadius: 8, border: "1px solid var(--color-border)", fontSize: 12 }}
+            />
+            <Legend wrapperStyle={{ fontSize: 12 }} />
+            {series.map(({ key, label, color, dash }) => (
+              <Line
+                key={key}
+                type="monotone"
+                name={label}
+                dataKey={key}
+                stroke={color}
+                strokeDasharray={dash}
+                strokeWidth={2}
+                unit={unit}
+                dot={false}
+                activeDot={{ r: 5 }}
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
       </div>
-    </div>
+    </section>
   );
 }

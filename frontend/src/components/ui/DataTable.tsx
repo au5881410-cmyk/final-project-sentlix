@@ -23,18 +23,18 @@ export function DataTable<T>({
   emptyMessage = "No data available",
 }: DataTableProps<T>) {
   return (
-    <div className="w-full overflow-x-auto">
-      <table className="w-full text-xs sm:text-sm text-left">
-        <thead className="text-[11px] text-muted uppercase tracking-wider bg-slate-50/80 border-b border-border">
+    <div className="w-full overflow-x-auto focus-visible:-outline-offset-2" tabIndex={0} role="region" aria-label="Data table">
+      <table className="w-full text-left text-xs sm:text-sm">
+        <thead className="border-b border-border bg-muted text-xs text-muted-foreground">
           <tr>
             {columns.map((col, i) => (
-              <th key={i} scope="col" className={cn("px-4 py-3 font-semibold whitespace-nowrap", col.className)}>
+              <th key={i} scope="col" className={cn("whitespace-nowrap px-panel py-2.5 font-bold", col.className)}>
                 {col.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border bg-white">
+        <tbody className="divide-y divide-border bg-card">
           {data.map((row) => (
             <tr
               key={keyExtractor(row)}
@@ -43,7 +43,7 @@ export function DataTable<T>({
               onKeyDown={
                 onRowClick
                   ? (event) => {
-                      if (event.key === "Enter" || event.key === " ") {
+                      if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                         event.preventDefault();
                         onRowClick(row);
                       }
@@ -51,12 +51,12 @@ export function DataTable<T>({
                   : undefined
               }
               className={cn(
-                "hover:bg-slate-50/80 transition-colors",
+                "transition-colors hover:bg-background focus-visible:-outline-offset-2",
                 onRowClick ? "cursor-pointer" : ""
               )}
             >
               {columns.map((col, j) => (
-                <td key={j} className={cn("px-4 py-3 align-middle", col.className)}>
+                <td key={j} className={cn("px-panel py-2.5 align-middle", col.className)}>
                   {typeof col.accessor === "function" ? col.accessor(row) : (row[col.accessor] as ReactNode)}
                 </td>
               ))}
@@ -64,7 +64,7 @@ export function DataTable<T>({
           ))}
           {data.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-10 text-center text-xs text-muted">
+              <td colSpan={columns.length} className="px-panel py-10 text-center text-sm text-muted-foreground">
                 {emptyMessage}
               </td>
             </tr>

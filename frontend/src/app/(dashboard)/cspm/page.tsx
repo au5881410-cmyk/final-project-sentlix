@@ -4,7 +4,7 @@ import { API_URL, apiFetch as fetch } from "@/lib/api";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DataTable } from "@/components/ui/DataTable";
 import { SeverityBadge } from "@/components/ui/SeverityBadge";
-import { HoverCard, type HoverAccent } from "@/components/ui/HoverCard";
+import { HoverCard } from "@/components/ui/HoverCard";
 import {
   AlertCircle,
   CheckCircle2,
@@ -133,13 +133,13 @@ export default function CSPMPage() {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto space-y-5" role="status" aria-label="Loading CSPM posture">
-        <div className="h-16 rounded-lg bg-white border border-border animate-pulse" />
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <div className="ds-panel h-16 animate-pulse" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {[1, 2, 3, 4, 5].map((n) => (
-            <div key={n} className="h-28 rounded-lg bg-white border border-border animate-pulse" />
+            <div key={n} className="ds-panel h-28 animate-pulse" />
           ))}
         </div>
-        <div className="h-72 rounded-lg bg-white border border-border animate-pulse" />
+        <div className="ds-panel h-72 animate-pulse" />
       </div>
     );
   }
@@ -147,12 +147,12 @@ export default function CSPMPage() {
   if (!data) {
     return (
       <div className="max-w-7xl mx-auto">
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-5 text-xs text-red-800 flex items-center justify-between gap-3">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/25 bg-destructive/5 p-4 text-xs text-critical-foreground">
           <span className="inline-flex items-center gap-2 font-medium">
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             {error || "CSPM data is currently unavailable."}
           </span>
-          <button type="button" onClick={handleRetry} className="font-semibold underline">
+          <button type="button" onClick={handleRetry} className="ds-button ds-button-quiet">
             Retry
           </button>
         </div>
@@ -161,49 +161,49 @@ export default function CSPMPage() {
   }
 
   const getScoreBadge = (score: number) => {
-    if (score >= 80) return { text: "Compliant", color: "bg-emerald-50 text-emerald-700 border-emerald-200", accent: "emerald" as HoverAccent };
-    if (score >= 60) return { text: "Needs Attention", color: "bg-amber-50 text-amber-800 border-amber-200", accent: "amber" as HoverAccent };
-    return { text: "Critical Drift", color: "bg-red-50 text-red-700 border-red-200", accent: "rose" as HoverAccent };
+    if (score >= 80) return { text: "Compliant", color: "bg-success/5 text-success-foreground border-success/25" };
+    if (score >= 60) return { text: "Needs attention", color: "bg-warning/5 text-warning-foreground border-warning/25" };
+    return { text: "Critical drift", color: "bg-destructive/5 text-critical-foreground border-destructive/25" };
   };
 
   const badge = getScoreBadge(data.score);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5 pb-12">
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+    <div className="max-w-7xl mx-auto space-y-panel pb-12">
+      <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
             <ShieldCheck className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+            <h1 className="ds-page-heading">
               Cloud Security Posture Management
             </h1>
-            <p className="text-xs text-muted mt-0.5">
-              Continuous CIS benchmark verification and automated cloud misconfiguration remediation
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Track CIS benchmark results and remediate cloud configuration issues.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-border rounded-md bg-white text-slate-700">
-            <Server className="w-3.5 h-3.5 text-orange-600" aria-hidden="true" />
-            AWS (Production)
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground">
+            <Server className="size-3.5 text-primary" aria-hidden="true" />
+            AWS Production
           </span>
           <button
             type="button"
             onClick={handleScan}
             disabled={scanning}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-primary text-white rounded-md hover:bg-blue-700 transition-colors shadow-xs disabled:opacity-50"
+            className="ds-button ds-button-primary"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${scanning ? "animate-spin" : ""}`} aria-hidden="true" />
-            <span>{scanning ? "Evaluating Rules..." : "Run Compliance Scan"}</span>
+            <span>{scanning ? "Evaluating rules…" : "Run compliance scan"}</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 flex items-center gap-2">
+        <div role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-xs text-critical-foreground flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
@@ -213,107 +213,102 @@ export default function CSPMPage() {
         <div
           role="status"
           aria-live="polite"
-          className="p-3 bg-blue-50 border border-blue-200 text-blue-900 rounded-lg text-xs flex items-start justify-between gap-2"
+          className="flex items-start justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-foreground"
         >
           <div className="flex items-start gap-2 min-w-0">
-            <Terminal className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="font-mono break-all">{lastAction}</div>
+            <Terminal className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <div className="[overflow-wrap:anywhere]">{lastAction}</div>
           </div>
           <button
             type="button"
             aria-label="Dismiss status message"
             onClick={() => setLastAction(null)}
-            className="text-blue-700 hover:text-blue-900 shrink-0"
+            className="grid size-7 shrink-0 place-items-center rounded-md text-primary transition-colors hover:bg-primary/10"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <HoverCard accent={badge.accent} className="lg:col-span-1 p-5 text-center">
-          <div className="flex flex-col items-center justify-center h-full">
-            <div className="text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Posture Score</div>
-            <div className="text-4xl font-bold font-mono tabular-nums text-foreground">
-              {data.score}
-              <span className="text-base text-muted font-normal">/100</span>
-            </div>
-            <span className={`mt-2 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${badge.color}`}>
-              {badge.text}
-            </span>
+      <div role="group" aria-label="Filter policy findings" className="ds-panel p-control sm:p-panel">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <div className="relative w-full sm:w-56">
+            <Search
+              className="pointer-events-none w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Search CSPM findings"
+              placeholder="Filter rule, resource..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="ds-input w-full pl-9 pr-10 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery("")}
+                className="absolute inset-y-1 right-1 grid w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
-        </HoverCard>
 
-        <div className="lg:col-span-4 grid grid-cols-2 md:grid-cols-4 gap-4">
-          <SeverityCard label="Critical" count={data.counts.CRITICAL} accent="rose" tone="text-red-700" />
-          <SeverityCard label="High" count={data.counts.HIGH} accent="amber" tone="text-amber-800" />
-          <SeverityCard label="Medium" count={data.counts.MEDIUM} accent="blue" tone="text-blue-700" />
-          <SeverityCard label="Low" count={data.counts.LOW} accent="indigo" tone="text-slate-700" />
+          <select
+            aria-label="Filter CSPM findings by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="ds-input max-w-full"
+          >
+            <option value="ALL">All statuses</option>
+            <option value="Open">Open</option>
+            <option value="Resolved">Resolved</option>
+          </select>
         </div>
       </div>
 
-      <HoverCard accent="emerald">
-        <div className="px-5 py-3.5 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/60">
-          <div className="flex items-center gap-2 min-w-0">
-            <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-foreground truncate">
-              Active Policy Violations & Misconfigurations
-            </h2>
-            <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 border border-border text-slate-700 tabular-nums shrink-0">
-              {filteredFindings.length} / {data.findings.length}
+      <dl aria-label="Cloud security posture metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6">
+        <div className="ds-panel col-span-2 p-4 sm:col-span-4 xl:col-span-2">
+          <dt className="mb-1 text-xs font-semibold text-muted-foreground">Posture score</dt>
+          <dd className="font-mono text-3xl font-bold text-foreground tabular-nums">
+            {data.score}
+            <span className="text-base text-muted-foreground font-normal">/100</span>
+          </dd>
+          <dd className={`mt-2 inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.color}`}>
+            {badge.text}
+          </dd>
+        </div>
+        <SeverityCard label="Critical" count={data.counts.CRITICAL} tone="text-critical-foreground" />
+        <SeverityCard label="High" count={data.counts.HIGH} tone="text-warning-foreground" />
+        <SeverityCard label="Medium" count={data.counts.MEDIUM} tone="text-primary" />
+        <SeverityCard label="Low" count={data.counts.LOW} tone="text-foreground" />
+      </dl>
+
+      <HoverCard ariaLabelledBy="policy-findings-heading">
+        <div className="border-b border-border p-control sm:p-panel">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 id="policy-findings-heading" className="text-sm font-semibold">Policy findings</h2>
+            <span role="status" className="rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+              {filteredFindings.length} of {data.findings.length}
             </span>
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-            <div className="relative w-full sm:w-56">
-              <Search
-                className="pointer-events-none w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                aria-label="Search CSPM findings"
-                placeholder="Filter rule, resource..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-8 py-1.5 text-xs bg-white border border-border rounded-md text-foreground placeholder:text-slate-400 focus:outline-none focus:border-primary transition-colors"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                >
-                  <X className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-
-            <select
-              aria-label="Filter CSPM findings by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-xs bg-white border border-border rounded-md px-2.5 py-1.5 text-slate-700 focus:outline-none focus:border-primary"
-            >
-              <option value="ALL">All statuses</option>
-              <option value="Open">Open</option>
-              <option value="Resolved">Resolved</option>
-            </select>
-          </div>
         </div>
 
         <DataTable
           data={filteredFindings}
           keyExtractor={(row) => row.id}
-          emptyMessage="No policy violations match your active filters."
+          emptyMessage={data.findings.length ? "No policy findings match your filters." : "No policy findings recorded."}
           columns={[
             {
               header: "Finding & Rule",
               accessor: (row) => (
                 <div>
                   <div className="font-semibold text-xs sm:text-sm text-foreground">{row.finding}</div>
-                  <div className="text-[11px] font-mono text-muted">{row.rule_id}</div>
+                  <div className="text-[11px] font-mono text-muted-foreground">{row.rule_id}</div>
                 </div>
               ),
             },
@@ -321,7 +316,7 @@ export default function CSPMPage() {
             {
               header: "Resource Target",
               accessor: (row) => (
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 border border-border text-slate-800 whitespace-nowrap">
+                <span className="font-mono text-xs px-2 py-0.5 rounded bg-muted border border-border text-foreground whitespace-nowrap">
                   {row.resource}
                 </span>
               ),
@@ -330,12 +325,12 @@ export default function CSPMPage() {
               header: "Status",
               accessor: (row) =>
                 row.status === "Resolved" ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success-foreground bg-success/5 px-2.5 py-0.5 rounded-full border border-success/25 whitespace-nowrap">
                     <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                     Resolved
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-critical-foreground bg-destructive/5 px-2.5 py-0.5 rounded-full border border-destructive/25 whitespace-nowrap">
                     <AlertCircle className="w-3 h-3" aria-hidden="true" />
                     Open
                   </span>
@@ -345,16 +340,16 @@ export default function CSPMPage() {
               header: "Remediation",
               accessor: (row) =>
                 row.status === "Resolved" ? (
-                  <span className="text-xs text-muted font-medium">Remediated</span>
+                  <span className="text-xs text-muted-foreground font-medium">Remediated</span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => handleRemediate(row.id)}
                     disabled={remediatingId === row.id}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-md transition-colors disabled:opacity-50 whitespace-nowrap"
+                    className="ds-button ds-button-secondary whitespace-nowrap"
                   >
-                    <Wrench className={`w-3 h-3 ${remediatingId === row.id ? "animate-spin" : ""}`} aria-hidden="true" />
-                    <span>{remediatingId === row.id ? "Applying..." : "Auto-Fix"}</span>
+                    <Wrench className="size-3.5" aria-hidden="true" />
+                    <span>{remediatingId === row.id ? "Applying…" : "Auto-fix"}</span>
                   </button>
                 ),
             },
@@ -368,21 +363,16 @@ export default function CSPMPage() {
 function SeverityCard({
   label,
   count,
-  accent,
   tone,
 }: {
   label: string;
   count: number;
-  accent: HoverAccent;
   tone: string;
 }) {
   return (
-    <HoverCard accent={accent} className="p-4">
-      <div className="flex flex-col justify-between h-full">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</div>
-        <div className={`text-3xl font-bold font-mono tabular-nums mt-2 ${tone}`}>{count}</div>
-        <div className="text-[11px] text-muted mt-1">Policy checks</div>
-      </div>
-    </HoverCard>
+    <div className="ds-panel min-w-0 space-y-1 p-control sm:p-panel">
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+      <dd className={`font-mono text-2xl font-semibold tabular-nums ${tone}`}>{count}</dd>
+    </div>
   );
 }

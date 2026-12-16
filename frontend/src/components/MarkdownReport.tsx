@@ -72,7 +72,7 @@ export function SeverityBadge({ level }: { level: string }) {
   const clean = stripEmojis(level).toLowerCase().trim();
   if (clean.includes("crit") || clean.includes("red")) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap shadow-xs flex-shrink-0">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-destructive/10 text-critical-foreground border border-destructive/25 whitespace-nowrap flex-shrink-0">
         <ShieldAlert className="w-3.5 h-3.5 flex-shrink-0 text-rose-500" />
         Critical
       </span>
@@ -80,7 +80,7 @@ export function SeverityBadge({ level }: { level: string }) {
   }
   if (clean.includes("high") || clean.includes("orange")) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap shadow-xs flex-shrink-0">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-warning/10 text-warning-foreground border border-warning/25 whitespace-nowrap flex-shrink-0">
         <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 text-amber-500" />
         High
       </span>
@@ -88,7 +88,7 @@ export function SeverityBadge({ level }: { level: string }) {
   }
   if (clean.includes("med") || clean.includes("yellow")) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border border-yellow-500/20 whitespace-nowrap shadow-xs flex-shrink-0">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-warning/5 text-warning-foreground border border-warning/20 whitespace-nowrap flex-shrink-0">
         <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 text-yellow-500" />
         Medium
       </span>
@@ -96,7 +96,7 @@ export function SeverityBadge({ level }: { level: string }) {
   }
   if (clean.includes("low") || clean.includes("blue") || clean.includes("info")) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap shadow-xs flex-shrink-0">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-info/10 text-info-foreground border border-info/25 whitespace-nowrap flex-shrink-0">
         <Info className="w-3.5 h-3.5 flex-shrink-0 text-blue-500" />
         Low
       </span>
@@ -127,7 +127,7 @@ export function StatusBadge({ status }: { status: string }) {
     clean === "normal"
   ) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 whitespace-nowrap flex-shrink-0">
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-success-foreground border border-success/25 whitespace-nowrap flex-shrink-0">
         <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-500" />
         {stripEmojis(status) || "Passed"}
       </span>
@@ -143,7 +143,7 @@ export function StatusBadge({ status }: { status: string }) {
     clean === "exposed"
   ) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap flex-shrink-0">
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-destructive/10 text-critical-foreground border border-destructive/25 whitespace-nowrap flex-shrink-0">
         <XCircle className="w-3.5 h-3.5 flex-shrink-0 text-rose-500" />
         {stripEmojis(status) || "Missing"}
       </span>
@@ -157,7 +157,7 @@ export function StatusBadge({ status }: { status: string }) {
     clean === "forbidden"
   ) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 whitespace-nowrap flex-shrink-0">
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-warning/10 text-warning-foreground border border-warning/25 whitespace-nowrap flex-shrink-0">
         <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 text-amber-500" />
         {stripEmojis(status) || "Warning"}
       </span>
@@ -165,7 +165,7 @@ export function StatusBadge({ status }: { status: string }) {
   }
   if (clean === "monitored" || clean === "info") {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 whitespace-nowrap flex-shrink-0">
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-info/10 text-info-foreground border border-info/25 whitespace-nowrap flex-shrink-0">
         <Activity className="w-3.5 h-3.5 flex-shrink-0 text-sky-500" />
         {stripEmojis(status)}
       </span>
@@ -333,15 +333,15 @@ function Table({ rows }: { rows: string[] }) {
   }
 
   return (
-    <div className="my-4 overflow-x-auto overflow-y-auto max-h-[560px] rounded-xl border border-border/80 bg-surface shadow-xs relative">
+    <div className="my-4 overflow-x-auto overflow-y-auto max-h-[560px] rounded-xl border border-border bg-card relative">
       <table className="w-full text-sm border-collapse min-w-max">
-        <thead className="sticky top-0 z-10 bg-slate-50 border-b border-border shadow-2xs">
+        <thead className="sticky top-0 z-10 bg-muted border-b border-border">
           <tr>
             {header.map((h, i) => (
               <th
                 key={i}
                 scope="col"
-                className="text-left px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-700 whitespace-nowrap bg-slate-50"
+                className="text-left px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-700 whitespace-nowrap bg-muted"
               >
                 <Inline text={h.replace(/[*_`]/g, "")} />
               </th>
@@ -385,8 +385,8 @@ export default function MarkdownReport({ content, compact = false }: { content: 
     blocks.push(
       <div key={`kv-${blocks.length}`} className="my-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {items.map((it, idx) => (
-          <div key={idx} className="px-3.5 py-2.5 rounded-lg border border-border/70 bg-surface/80 shadow-2xs">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-muted font-semibold flex items-center gap-1.5">
+          <div key={idx} className="px-3.5 py-2.5 rounded-lg border border-border bg-card">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-1.5">
               <Server className="w-3 h-3 text-primary/70" />
               <Inline text={it.k} />
             </div>
@@ -426,9 +426,9 @@ export default function MarkdownReport({ content, compact = false }: { content: 
       }
       i++;
       blocks.push(
-        <div key={`code-${i}`} className="my-3 rounded-lg overflow-hidden border border-border/70 bg-black/40">
+        <div key={`code-${i}`} className="my-3 rounded-lg overflow-hidden border border-border/70 bg-muted">
           {lang && (
-            <div className="px-3 py-1 bg-surface text-[10px] font-mono uppercase text-muted border-b border-border/60 flex items-center gap-1.5">
+            <div className="px-3 py-1 bg-card text-[10px] font-mono uppercase text-muted-foreground border-b border-border/60 flex items-center gap-1.5">
               <FileCode className="w-3 h-3 text-primary" />
               {lang}
             </div>

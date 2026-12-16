@@ -8,10 +8,10 @@ interface SeverityBadgeProps {
 
 export function SeverityBadge({ severity }: SeverityBadgeProps) {
   const styles: Record<Severity, { pill: string; dot: string }> = {
-    CRITICAL: { pill: "bg-red-50 text-red-700 border-red-200", dot: "bg-red-600" },
-    HIGH: { pill: "bg-amber-50 text-amber-800 border-amber-200", dot: "bg-amber-500" },
-    MEDIUM: { pill: "bg-blue-50 text-blue-700 border-blue-200", dot: "bg-blue-600" },
-    LOW: { pill: "bg-slate-100 text-slate-700 border-slate-200", dot: "bg-slate-500" },
+    CRITICAL: { pill: "bg-destructive/10 text-critical-foreground border-destructive/25", dot: "bg-destructive" },
+    HIGH: { pill: "bg-warning/10 text-warning-foreground border-warning/25", dot: "bg-warning" },
+    MEDIUM: { pill: "bg-info/10 text-info-foreground border-info/25", dot: "bg-info" },
+    LOW: { pill: "bg-muted text-muted-foreground border-border", dot: "bg-muted-foreground" },
   };
   const variant = styles[severity] ?? styles.LOW;
 

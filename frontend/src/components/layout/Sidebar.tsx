@@ -1,130 +1,114 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { getCachedData, prefetchEndpoint } from "@/lib/api";
 import {
-  ShieldAlert,
   Activity,
-  Bell,
   BarChart2,
-  Terminal,
+  Bell,
+  Cloud,
   FileText,
+  Server,
   Settings,
   Shield,
+  ShieldAlert,
+  Terminal,
 } from "lucide-react";
+import { getCachedData, prefetchEndpoint } from "@/lib/api";
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+const navigation = [
+  {
+    label: "Overview",
+    items: [{ href: "/overview", icon: Activity, label: "Security Overview", endpoint: "/api/overview" }],
+  },
+  {
+    label: "Security Audit",
+    items: [{ href: "/devsecops", icon: Shield, label: "DevSecOps AI Audit" }],
+  },
+  {
+    label: "Threat & Operations",
+    items: [
+      { href: "/threats", icon: ShieldAlert, label: "Threat Detection", endpoint: "/api/threats" },
+      { href: "/alerts", icon: Bell, label: "Alert Center", endpoint: "/api/alerts" },
+      { href: "/analytics", icon: BarChart2, label: "Analytics", endpoint: "/api/analytics" },
+      { href: "/monitoring", icon: Activity, label: "System Health" },
+    ],
+  },
+  {
+    label: "Cloud Security",
+    items: [
+      { href: "/cspm", icon: Cloud, label: "Cloud Posture" },
+      { href: "/resources", icon: Server, label: "Cloud Resources" },
+    ],
+  },
+  {
+    label: "Intelligence",
+    items: [
+      { href: "/assistant", icon: Terminal, label: "AI Assistant" },
+      { href: "/reports", icon: FileText, label: "Reports", endpoint: "/api/reports" },
+    ],
+  },
+  {
+    label: "Administration",
+    items: [
+      { href: "/audit-logs", icon: FileText, label: "Audit Logs", endpoint: "/api/audit-logs" },
+      { href: "/settings", icon: Settings, label: "Settings", endpoint: "/api/settings" },
+    ],
+  },
+];
+
+export function Sidebar({ onNavigate, children }: { onNavigate?: () => void; children?: ReactNode }) {
+  const pathname = usePathname();
+
   return (
-    <aside className="w-64 bg-sidebar text-sidebar-foreground flex flex-col h-full border-r border-border shrink-0">
-      <div className="h-14 flex items-center px-4 font-bold text-base border-b border-border tracking-tight gap-2.5">
-        <span className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
-          <Shield className="w-4 h-4 text-primary" aria-hidden="true" />
+    <aside className="flex h-full w-full flex-col border-r border-border bg-card text-card-foreground">
+      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border px-panel">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <Shield className="size-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <span className="block text-sm font-bold tracking-tight text-slate-900 leading-none">SENTINELX</span>
-          <span className="block text-[10px] font-medium text-muted tracking-wide uppercase mt-0.5">
-            Security Console
-          </span>
+          <span className="block text-sm font-extrabold leading-tight">SentinelX</span>
+          <span className="block text-xs leading-tight text-muted-foreground">Security Console</span>
         </div>
+        {children}
       </div>
 
-      <nav aria-label="Main navigation" onClick={onNavigate} className="flex-1 overflow-y-auto py-4 px-3 space-y-5">
-        <div>
-          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5 px-3">
-            Overview
-          </div>
-          <div className="space-y-0.5">
-            <NavItem href="/overview" icon={<Activity aria-hidden="true" />} label="Security Overview" />
-          </div>
-        </div>
+      <nav aria-label="Main navigation" className="flex-1 space-y-panel overflow-y-auto px-control py-panel">
+        {navigation.map((section) => (
+          <div key={section.label}>
+            <div className="mb-1 px-2 text-xs font-bold text-muted-foreground">{section.label}</div>
+            <ul className="space-y-0.5">
+              {section.items.map(({ href, icon: Icon, label, endpoint }) => {
+                const active = pathname === href || pathname.startsWith(href + "/");
+                const prefetch = () => {
+                  if (endpoint && !getCachedData(endpoint)) void prefetchEndpoint(endpoint);
+                };
 
-        <div>
-          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5 px-3">
-            Security Audit
+                return (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      onMouseEnter={prefetch}
+                      onFocus={prefetch}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      className={`relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm leading-tight transition-colors ${
+                        active
+                          ? "bg-primary/5 font-bold text-primary before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                          : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                      }`}
+                    >
+                      <Icon className="size-4 shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-          <div className="space-y-0.5">
-            <NavItem href="/devsecops" icon={<Shield className="text-cyan-600" aria-hidden="true" />} label="DevSecOps AI Audit" />
-          </div>
-        </div>
-
-        <div>
-          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5 px-3">
-            Threat & Operations
-          </div>
-          <div className="space-y-0.5">
-            <NavItem href="/threats" icon={<ShieldAlert aria-hidden="true" />} label="Threat Detection" />
-            <NavItem href="/alerts" icon={<Bell aria-hidden="true" />} label="Alert Center" />
-            <NavItem href="/analytics" icon={<BarChart2 aria-hidden="true" />} label="Analytics" />
-            <NavItem href="/monitoring" icon={<Activity aria-hidden="true" />} label="System Health" />
-          </div>
-        </div>
-
-        <div>
-          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5 px-3">
-            Intelligence
-          </div>
-          <div className="space-y-0.5">
-            <NavItem href="/assistant" icon={<Terminal aria-hidden="true" />} label="AI Assistant" />
-            <NavItem href="/reports" icon={<FileText aria-hidden="true" />} label="Reports" />
-          </div>
-        </div>
-
-        <div>
-          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5 px-3">
-            Administration
-          </div>
-          <div className="space-y-0.5">
-            <NavItem href="/audit-logs" icon={<FileText aria-hidden="true" />} label="Audit Logs" />
-            <NavItem href="/settings" icon={<Settings aria-hidden="true" />} label="Settings" />
-          </div>
-        </div>
+        ))}
       </nav>
     </aside>
-  );
-}
-
-const ROUTE_PREFETCH_API: Record<string, string> = {
-  "/overview": "/api/overview",
-  "/threats": "/api/threats",
-  "/alerts": "/api/alerts",
-  "/analytics": "/api/analytics",
-  "/reports": "/api/reports",
-  "/audit-logs": "/api/audit-logs",
-  "/settings": "/api/settings",
-};
-
-function NavItem({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
-  const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(`${href}/`);
-  const handlePrefetch = () => {
-    const endpoint = ROUTE_PREFETCH_API[href];
-    if (endpoint && !getCachedData(endpoint)) {
-      void prefetchEndpoint(endpoint);
-    }
-  };
-  return (
-    <Link
-      href={href}
-      onMouseEnter={handlePrefetch}
-      onFocus={handlePrefetch}
-      aria-current={active ? "page" : undefined}
-      className={`relative flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors duration-150 ${
-        active
-          ? "bg-primary/10 text-primary font-semibold"
-          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/80"
-      }`}
-    >
-      {active && (
-        <span
-          aria-hidden="true"
-          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-primary"
-        />
-      )}
-      <div className="w-4 h-4 flex items-center justify-center shrink-0 [&>svg]:w-4 [&>svg]:h-4">
-        {icon}
-      </div>
-      <span className="truncate">{label}</span>
-    </Link>
   );
 }

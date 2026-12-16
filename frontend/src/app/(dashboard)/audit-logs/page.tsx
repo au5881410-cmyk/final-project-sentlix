@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Download, History, RefreshCw, Search, ShieldAlert, X } from "lucide-react";
 import { API_URL, apiFetch, getCachedData, setCachedData } from "@/lib/api";
+import { StatCard } from "@/components/ui/StatCard";
 
 interface AuditLog {
   id: number;
@@ -82,206 +83,153 @@ export default function AuditLogsPage() {
     URL.revokeObjectURL(url);
   }
 
-  const handleCardMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
-  };
-
-  const successCount = useMemo(() => logs.filter((l) => l.status === "Success").length, [logs]);
-  const failureCount = useMemo(() => logs.filter((l) => l.status === "Failure").length, [logs]);
+  const successCount = useMemo(() => logs.filter((log) => log.status === "Success").length, [logs]);
+  const failureCount = useMemo(() => logs.filter((log) => log.status === "Failure").length, [logs]);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-fade-in">
-      <div
-        onMouseMove={handleCardMouseMove}
-        className="relative overflow-hidden group flex flex-col gap-4 rounded-2xl border border-gray-200 hover:border-blue-400/60 bg-white p-6 shadow-xs hover:shadow-lg hover:shadow-blue-500/5 hover:-translate-y-0.5 transition-all duration-300 ease-out sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div
-          className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-          style={{
-            background:
-              "radial-gradient(350px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.07), transparent 80%)",
-          }}
-        />
-        <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-blue-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-        <div className="flex items-start sm:items-center gap-3.5 relative z-10 min-w-0">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 group-hover:scale-110 group-hover:-rotate-6 transition-transform duration-300">
-            <History className="h-6 w-6 text-primary" />
+    <div className="mx-auto max-w-7xl space-y-panel pb-12">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+            <History className="size-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">Audit Logs</h1>
-            <p className="mt-1 text-xs text-muted">Review recorded API write requests and their HTTP responses.</p>
+            <h1 className="ds-page-heading">Audit Logs</h1>
+            <p className="mt-0.5 text-xs text-muted-foreground">Review recorded API write requests and their HTTP responses.</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={refreshLogs}
-          disabled={loading}
-          className="relative z-10 flex items-center justify-center gap-2 self-start sm:self-auto rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 hover:scale-[1.02] transition-all shadow-2xs disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-primary" : ""}`} /> Refresh
+        <button type="button" onClick={refreshLogs} disabled={loading} className="ds-button ds-button-secondary shrink-0 self-start">
+          <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+          {loading ? "Refreshing…" : "Refresh"}
         </button>
-      </div>
+      </header>
 
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 shadow-xs">
-          <AlertCircle className="h-4 w-4 shrink-0" /> {error} Please try refreshing.
+        <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-xs text-critical-foreground">
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          <span>{error} Please try refreshing.</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-white border border-gray-200 hover:border-blue-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-blue-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex items-start justify-between"
-        >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-blue-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-          <div className="relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Loaded Records</span>
-            <p className="text-2xl font-bold font-mono tabular-nums text-gray-900 mt-1.5 group-hover:translate-x-0.5 transition-transform duration-300">{logs.length}</p>
-            <p className="text-[11px] text-muted mt-1">Up to 500 most recent API writes</p>
+      <div role="group" aria-label="Filter and export audit logs" className="ds-panel p-control sm:p-panel">
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <div className="relative w-full min-w-0 sm:w-64 lg:max-w-sm lg:flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search audit logs"
+              placeholder="Search identity, action or status"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="ds-input w-full pl-9 pr-10 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+                className="absolute inset-y-1 right-1 grid w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
-          <div className="relative z-10 p-2 rounded-lg bg-blue-50 text-blue-600 group-hover:bg-primary group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300">
-            <History className="w-4 h-4" />
-          </div>
-        </div>
-
-        <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-white border border-gray-200 hover:border-emerald-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-emerald-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex items-start justify-between"
-        >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(16, 185, 129, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-emerald-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-          <div className="relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Accepted Writes</span>
-            <p className="text-2xl font-bold font-mono tabular-nums text-emerald-600 mt-1.5 group-hover:translate-x-0.5 transition-transform duration-300">{successCount}</p>
-            <p className="text-[11px] text-muted mt-1">2xx / 3xx HTTP status responses</p>
-          </div>
-          <div className="relative z-10 p-2 rounded-lg bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300">
-            <CheckCircle2 className="w-4 h-4" />
-          </div>
-        </div>
-
-        <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-white border border-gray-200 hover:border-rose-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-rose-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex items-start justify-between"
-        >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(244, 63, 94, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-rose-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-          <div className="relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Failed / Rejected</span>
-            <p className="text-2xl font-bold font-mono tabular-nums text-rose-600 mt-1.5 group-hover:translate-x-0.5 transition-transform duration-300">{failureCount}</p>
-            <p className="text-[11px] text-muted mt-1">Denied or errored write requests</p>
-          </div>
-          <div className="relative z-10 p-2 rounded-lg bg-rose-50 text-rose-600 group-hover:bg-rose-600 group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300">
-            <ShieldAlert className="w-4 h-4" />
-          </div>
+          <select
+            aria-label="Filter by status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+            className="ds-input min-w-0 flex-1 sm:flex-none"
+          >
+            <option value="All">All statuses</option>
+            <option value="Success">Success</option>
+            <option value="Failure">Failure</option>
+          </select>
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={filteredLogs.length === 0}
+            className="ds-button ds-button-primary shrink-0"
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Export CSV
+          </button>
         </div>
       </div>
 
-      <div
-        onMouseMove={handleCardMouseMove}
-        className="relative overflow-hidden group rounded-2xl border border-gray-200 hover:border-blue-400/60 bg-white shadow-xs hover:shadow-lg hover:shadow-blue-500/5 transition-all duration-300 ease-out"
-      >
-        <div
-          className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-          style={{
-            background:
-              "radial-gradient(380px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.05), transparent 80%)",
-          }}
+      <section aria-label="Audit log metrics" className="grid gap-3 sm:grid-cols-3">
+        <StatCard
+          title="Loaded records"
+          value={logs.length}
+          subtitle="Up to 500 most recent API writes"
+          icon={<History className="size-4 text-primary" />}
         />
-        <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-blue-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
+        <StatCard
+          title="Accepted writes"
+          value={successCount}
+          subtitle="2xx or 3xx HTTP responses"
+          icon={<CheckCircle2 className="size-4 text-success-foreground" />}
+        />
+        <StatCard
+          title="Failed or rejected writes"
+          value={failureCount}
+          subtitle="Denied or errored requests"
+          icon={<ShieldAlert className="size-4 text-critical-foreground" />}
+        />
+      </section>
 
-        <div className="relative z-10">
-          <div className="flex flex-col gap-3 border-b border-gray-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <input
-                type="search"
-                aria-label="Search audit logs"
-                placeholder="Search identity, action or status..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-8 text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
-              />
-              {search && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearch("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-                >
-                  <X className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-            <select
-              aria-label="Filter by status"
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-              className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs sm:text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary/30"
-            >
-              <option value="All">All statuses</option>
-              <option value="Success">Success</option>
-              <option value="Failure">Failure</option>
-            </select>
-            <button
-              type="button"
-              onClick={exportCsv}
-              disabled={filteredLogs.length === 0}
-              className="flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50 hover:scale-[1.02] transition-all shadow-2xs disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Download className="h-4 w-4" /> Export CSV
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-3 text-xs text-muted bg-white">
-            <span>{filteredLogs.length} of {logs.length} loaded {logs.length === 1 ? "record" : "records"}</span>
-            <span>Showing up to the 500 most recent records · Times shown in your local timezone</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50/80 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th scope="col" className="px-5 py-3">Timestamp</th><th scope="col" className="px-5 py-3">User / Identity</th><th scope="col" className="px-5 py-3">Action</th><th scope="col" className="px-5 py-3">Response</th></tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {filteredLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="whitespace-nowrap px-5 py-3.5 text-xs font-mono tabular-nums text-slate-600">{new Date(log.time).toLocaleString()}</td>
-                    <td className="px-5 py-3.5 text-xs font-medium text-gray-700">{log.user}</td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-gray-900">{log.action}</td>
-                    <td className="whitespace-nowrap px-5 py-3.5"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${log.status === "Success" ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80" : "bg-rose-50 text-rose-700 border border-rose-200/80"}`}>{log.status} · {log.status_code}</span></td>
-                  </tr>
-                ))}
-                {!loading && !error && filteredLogs.length === 0 && (
-                  <tr><td colSpan={4} className="px-5 py-12 text-center text-sm text-gray-500">{logs.length === 0 ? "No activity recorded yet. New API write requests will appear here." : "No records match your filters."}</td></tr>
-                )}
-                {loading && logs.length === 0 && <tr><td colSpan={4} className="px-5 py-12 text-center text-sm text-gray-500">Loading audit logs...</td></tr>}
-              </tbody>
-            </table>
+      <section className="ds-panel min-w-0" aria-labelledby="audit-records-heading">
+        <div className="border-b border-border p-control sm:p-panel">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="audit-records-heading" className="text-sm font-semibold">Request history</h2>
+            <span role="status" className="rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+              {filteredLogs.length} of {logs.length}
+            </span>
           </div>
         </div>
-      </div>
-      <p className="text-xs leading-relaxed text-muted">Records begin when activity logging is enabled. Request bodies and query strings are not stored; sign-in attempts and requests without an authenticated session are shown as unauthenticated. HTTP success indicates the request was accepted, not necessarily that a background operation completed.</p>
+
+        <div className="overflow-x-auto focus-visible:-outline-offset-2" tabIndex={0} role="region" aria-labelledby="audit-records-heading">
+          <table className="w-full min-w-[36rem] table-fixed text-left text-xs">
+            <thead className="border-b border-border bg-background text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="w-40 px-3 py-2.5 font-semibold sm:px-4">Local timestamp</th>
+                <th scope="col" className="w-[25%] px-3 py-2.5 font-semibold sm:px-4">User / Identity</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold sm:px-4">Action</th>
+                <th scope="col" className="w-32 px-3 py-2.5 font-semibold sm:px-4">Response</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {filteredLogs.map((log) => (
+                <tr key={log.id} className="align-top transition-colors hover:bg-background">
+                  <td className="px-3 py-3 font-mono text-muted-foreground tabular-nums sm:px-4">
+                    <time dateTime={log.time}>{new Date(log.time).toLocaleString()}</time>
+                  </td>
+                  <td className="px-3 py-3 font-medium [overflow-wrap:anywhere] sm:px-4">{log.user}</td>
+                  <td className="px-3 py-3 font-mono [overflow-wrap:anywhere] sm:px-4">{log.action}</td>
+                  <td className="px-3 py-3 sm:px-4">
+                    <span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                      log.status === "Success"
+                        ? "border-success/25 bg-success/5 text-success-foreground"
+                        : "border-destructive/25 bg-destructive/5 text-critical-foreground"
+                    }`}>
+                      {log.status} · {log.status_code}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {filteredLogs.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="p-8 text-center text-sm text-muted-foreground">
+                    {loading ? "Loading audit logs…" : error ? "Audit logs unavailable." : logs.length ? "No records match your filters." : "No API writes recorded yet."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Records begin when activity logging is enabled. Request bodies and query strings are not stored; sign-in attempts and requests without an authenticated session are shown as unauthenticated. HTTP success indicates the request was accepted, not necessarily that a background operation completed.
+      </p>
     </div>
   );
 }

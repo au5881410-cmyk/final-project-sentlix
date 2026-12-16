@@ -89,7 +89,7 @@ const statusStyle: Record<string, string> = {
   "PASSED WITH WARNINGS": "border-amber-200 bg-amber-50 text-amber-800",
   INCOMPLETE: "border-amber-200 bg-amber-50 text-amber-800",
   ERROR: "border-red-200 bg-red-50 text-red-700",
-  "NOT RUN": "border-slate-200 bg-slate-100 text-slate-600",
+  "NOT RUN": "border-slate-200 bg-slate-100 text-muted-foreground",
   RUNNING: "border-blue-200 bg-blue-50 text-blue-800",
 };
 
@@ -98,7 +98,7 @@ function Status({ value }: { value: string }) {
   return (
     <span
       className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
-        statusStyle[text.toUpperCase()] || "border-slate-200 bg-slate-50 text-slate-600"
+        statusStyle[text.toUpperCase()] || "border-slate-200 bg-background text-muted-foreground"
       }`}
     >
       {text}
@@ -163,13 +163,13 @@ function ScanEvidence<T>({ title, entries, renderEntry }: {
       </summary>
       <ul className="mt-2 divide-y divide-slate-100">
         {entries.slice(start, end).map((entry, index) => (
-          <li key={start + index} className="space-y-1 break-words py-2 text-xs text-slate-600">
+          <li key={start + index} className="space-y-1 break-words py-2 text-xs text-muted-foreground">
             {renderEntry(entry)}
           </li>
         ))}
       </ul>
       {lastPage > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
           <span>{start + 1}–{end} of {entries.length}</span>
           <div className="flex gap-2">
             <button
@@ -177,7 +177,7 @@ function ScanEvidence<T>({ title, entries, renderEntry }: {
               aria-label={`Previous page of ${title.toLowerCase()}`}
               onClick={() => setPage(currentPage - 1)}
               disabled={currentPage === 0}
-              className="rounded-md border border-border px-2 py-1 font-medium hover:bg-slate-50 disabled:opacity-50"
+              className="rounded-md border border-border px-2 py-1 font-medium hover:bg-background disabled:opacity-50"
             >
               Previous
             </button>
@@ -186,7 +186,7 @@ function ScanEvidence<T>({ title, entries, renderEntry }: {
               aria-label={`Next page of ${title.toLowerCase()}`}
               onClick={() => setPage(currentPage + 1)}
               disabled={currentPage >= lastPage}
-              className="rounded-md border border-border px-2 py-1 font-medium hover:bg-slate-50 disabled:opacity-50"
+              className="rounded-md border border-border px-2 py-1 font-medium hover:bg-background disabled:opacity-50"
             >
               Next
             </button>
@@ -199,12 +199,12 @@ function ScanEvidence<T>({ title, entries, renderEntry }: {
 
 function ScanProgress({ progress }: { progress: NonNullable<ManualPipelineStatus["progress"]> }) {
   return (
-    <div className="space-y-2 rounded-md border border-border bg-slate-50/70 p-3">
-      <p role="status" className="text-xs font-semibold text-slate-800">Running {stageLabels[progress.stage].toLowerCase()}</p>
-      <ol aria-label="Pipeline check progress" className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="space-y-2 rounded-md border border-border bg-background/70 p-3">
+      <p role="status" className="text-xs font-semibold text-foreground">Running {stageLabels[progress.stage].toLowerCase()}</p>
+      <ol aria-label="Pipeline check progress" className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
         {(Object.keys(stageLabels) as ScanStage[]).map((stage) => (
           <li key={stage} aria-current={stage === progress.stage ? "step" : undefined} className="space-y-1.5">
-            <p className="font-medium text-slate-800">{stageLabels[stage]}</p>
+            <p className="font-medium text-foreground">{stageLabels[stage]}</p>
             <Status value={progress.completed[stage] ?? (stage === progress.stage ? "RUNNING" : "PENDING")} />
           </li>
         ))}
@@ -227,34 +227,34 @@ function CheckCard({
   fallbackScope: string;
 }) {
   return (
-    <div className="min-w-0 rounded-md border border-border hover:border-violet-300/90 bg-white p-3.5 hover:shadow-sm hover:shadow-violet-500/10 transition-all duration-200">
+    <div className="min-w-0 rounded-lg border border-border bg-card p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
+        <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
           {icon}
           {title}
         </div>
         <Status value={status} />
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-slate-500">{details?.scope || fallbackScope}</p>
-      {details?.engine && <p className="mt-1 text-[11px] font-mono text-slate-500">Scanner: {details.engine}</p>}
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{details?.scope || fallbackScope}</p>
+      {details?.engine && <p className="mt-1 text-[11px] font-mono text-muted-foreground">Scanner: {details.engine}</p>}
       {(details?.reason || details?.error) && (
-        <p className={`mt-2 break-words text-xs ${status === "ERROR" ? "text-red-700" : "text-slate-600"}`}>
+        <p className={`mt-2 break-words text-xs ${status === "ERROR" ? "text-red-700" : "text-muted-foreground"}`}>
           {details.reason || details.error}
         </p>
       )}
       {typeof details?.loc_scanned === "number" && (
-        <p className="mt-2 text-xs font-mono text-slate-600 tabular-nums">
+        <p className="mt-2 text-xs font-mono text-muted-foreground tabular-nums">
           {details.loc_scanned.toLocaleString()} lines scanned · {details.high_issues ?? 0} high ·{" "}
           {details.medium_issues ?? 0} medium · {details.low_issues ?? 0} low
         </p>
       )}
       {typeof details?.files_scanned === "number" && (
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-muted-foreground">
           {details.files_scanned} files checked{details.files_skipped ? ` · ${details.files_skipped} skipped` : ""}
         </p>
       )}
       {typeof details?.packages_scanned === "number" && (
-        <p className="mt-2 text-xs text-slate-600">{details.packages_scanned.toLocaleString()} packages checked</p>
+        <p className="mt-2 text-xs text-muted-foreground">{details.packages_scanned.toLocaleString()} packages checked</p>
       )}
       {typeof details?.skipped === "number" && details.skipped > 0 && (
         <p className="mt-2 text-xs text-amber-800">
@@ -264,9 +264,9 @@ function CheckCard({
       {!!details?.findings?.length && (
         <ScanEvidence title="Scanner findings" entries={details.findings} renderEntry={(finding) => (
           <>
-            <p className="font-medium text-slate-900">{finding.title || finding.rule_id || "Scanner finding"}</p>
+            <p className="font-medium text-foreground">{finding.title || finding.rule_id || "Scanner finding"}</p>
             {finding.path && (
-              <p className="break-all font-mono text-slate-800">
+              <p className="break-all font-mono text-foreground">
                 {finding.path}{finding.line ? `:${finding.line}` : ""}
               </p>
             )}
@@ -279,12 +279,12 @@ function CheckCard({
         )} />
       )}
       {details?.findings?.length === 0 && status === "PASSED" && (
-        <p className="mt-2 text-xs text-slate-600">No findings reported.</p>
+        <p className="mt-2 text-xs text-muted-foreground">No findings reported.</p>
       )}
       {!!details?.vulnerabilities?.length && (
         <ScanEvidence title="Dependency vulnerabilities" entries={details.vulnerabilities} renderEntry={(vulnerability) => (
           <>
-            <p className="font-mono font-medium text-slate-800">
+            <p className="font-mono font-medium text-foreground">
               {vulnerability.package || "Unknown package"} {vulnerability.version || ""} ·{" "}
               {vulnerability.id || "Unknown advisory"}
             </p>
@@ -297,12 +297,6 @@ function CheckCard({
 }
 
 const PAGE_SIZE = 5;
-
-function handleSpotlightMove(e: React.MouseEvent<HTMLElement>) {
-  const rect = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
-  e.currentTarget.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
-}
 
 export function PipelineChecks({
   runs,
@@ -358,42 +352,31 @@ export function PipelineChecks({
   }
 
   return (
-    <div
-      onMouseMove={handleSpotlightMove}
-      className="relative overflow-hidden group rounded-lg border border-border hover:border-violet-400/80 bg-white shadow-xs hover:shadow-lg hover:shadow-violet-500/10 transition-all duration-300 ease-out"
-    >
-      <div
-        className="pointer-events-none absolute -inset-px rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        style={{
-          background:
-            "radial-gradient(380px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(139, 92, 246, 0.08), transparent 80%)",
-        }}
-      />
-      <div className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-violet-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center z-20" />
-      <details open={defaultOpen || undefined} className="relative z-10 group/pipeline">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-slate-50/50 transition-colors marker:content-none [&::-webkit-details-marker]:hidden">
+    <div className="ds-panel">
+      <details open={defaultOpen || undefined} className="group/pipeline">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-muted transition-colors focus-visible:-outline-offset-2 marker:content-none [&::-webkit-details-marker]:hidden">
         <div className="flex items-center gap-3 min-w-0">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-slate-600" />
+          <ShieldCheck className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0">
-            <span className="block text-sm font-semibold text-slate-900">Pipeline security checks</span>
-            <span className="mt-0.5 block text-xs text-slate-500">
+            <span className="block text-sm font-semibold text-foreground">Pipeline security checks</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
               Review local SAST, secret, dependency, and container configuration scans
             </span>
           </div>
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
           {!loading && !(loadError && runs.length === 0) && (
-            <span className="rounded-md border border-border bg-slate-50 px-2 py-0.5 text-xs font-mono font-medium text-slate-600 tabular-nums">
+            <span className="rounded-md border border-border bg-background px-2 py-0.5 text-xs font-mono font-medium text-muted-foreground tabular-nums">
               {runs.length} {runs.length === 1 ? "run" : "runs"}
             </span>
           )}
-          <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open/pipeline:rotate-180" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/pipeline:rotate-180" />
         </div>
       </summary>
 
-      <div className="space-y-4 border-t border-border p-5">
+      <div className="space-y-panel border-t border-border p-panel">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-2xl text-xs leading-relaxed text-slate-500">
+          <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
             Checks scan the backend source, installed Python packages, and container configuration.
             Missing scanners are marked Not run.
           </p>
@@ -401,15 +384,15 @@ export function PipelineChecks({
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors"
+              className="ds-button ds-button-quiet"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-slate-500" /> Refresh
+              <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" /> Refresh
             </button>
             <button
               type="button"
               onClick={() => void runChecks()}
               disabled={running || !manualStatus || manualStatusError}
-              className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-60"
+              className="ds-button ds-button-primary"
             >
               {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
               {running ? "Running checks..." : "Run local checks"}
@@ -420,7 +403,7 @@ export function PipelineChecks({
         {running && (manualStatus?.status === "running" && manualStatus.progress ? (
           <ScanProgress progress={manualStatus.progress} />
         ) : (
-          <p role="status" className="text-xs text-slate-600">
+          <p role="status" className="text-xs text-muted-foreground">
             Running installed scanners. This may take several minutes.
           </p>
         ))}
@@ -430,7 +413,7 @@ export function PipelineChecks({
           </p>
         )}
         {!running && !manualStatusError && manualStatus?.status === "complete" && (
-          <p role="status" className="flex flex-wrap items-center gap-1.5 text-xs text-slate-700">
+          <p role="status" className="flex flex-wrap items-center gap-1.5 text-xs text-foreground">
             <CheckCircle2 className="h-4 w-4" />
             Run recorded <span className="font-mono">{manualStatus.run_id}</span>
             {completedRun && <Status value={completedRun.status} />}
@@ -471,32 +454,17 @@ export function PipelineChecks({
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border rounded-md border border-border bg-slate-50/50 overflow-hidden">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-px overflow-hidden rounded-lg border border-border bg-border">
           {[
-            { label: "Total runs", value: runs.length, color: "text-slate-900", glow: "rgba(99, 102, 241, 0.11)", bar: "via-indigo-500" },
-            { label: "Passed", value: passed, color: "text-emerald-700", glow: "rgba(16, 185, 129, 0.11)", bar: "via-emerald-500" },
-            { label: "Failed", value: failed, color: "text-red-700", glow: "rgba(225, 29, 72, 0.11)", bar: "via-rose-500" },
-            { label: "Incomplete", value: incomplete, color: "text-amber-700", glow: "rgba(245, 158, 11, 0.12)", bar: "via-amber-500" },
+            { label: "Total runs", value: runs.length, color: "text-foreground" },
+            { label: "Passed", value: passed, color: "text-emerald-700" },
+            { label: "Failed", value: failed, color: "text-red-700" },
+            { label: "Incomplete", value: incomplete, color: "text-amber-700" },
           ].map((item) => (
-            <div
-              key={item.label}
-              onMouseMove={handleSpotlightMove}
-              className="relative overflow-hidden group/tile px-4 py-3"
-            >
-              <div
-                className="pointer-events-none absolute -inset-px opacity-0 group-hover/tile:opacity-100 transition-opacity duration-300"
-                style={{
-                  background: `radial-gradient(180px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), ${item.glow}, transparent 80%)`,
-                }}
-              />
-              <div
-                className={`pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent ${item.bar} to-transparent scale-x-0 group-hover/tile:scale-x-100 transition-transform duration-300 origin-center`}
-              />
-              <div className="relative z-10">
-                <div className="text-[11px] font-medium text-slate-500">{item.label}</div>
-                <div className={`mt-1 text-lg font-semibold font-mono tabular-nums ${item.color}`}>
-                  {loading || (loadError && runs.length === 0) ? "—" : item.value}
-                </div>
+            <div key={item.label} className="min-w-0 bg-background px-2 py-3 sm:px-panel">
+              <div className="text-xs font-medium text-muted-foreground">{item.label}</div>
+              <div className={`mt-1 font-mono text-lg font-semibold tabular-nums ${item.color}`}>
+                {loading || (loadError && runs.length === 0) ? "—" : item.value}
               </div>
             </div>
           ))}
@@ -505,7 +473,7 @@ export function PipelineChecks({
         <div className="flex flex-col gap-2 sm:flex-row">
           <label className="relative flex-1">
             <span className="sr-only">Search pipeline runs</span>
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="search"
               value={search}
@@ -514,7 +482,7 @@ export function PipelineChecks({
                 setPage(1);
               }}
               placeholder="Search run ID, branch, commit or scanner status"
-              className="w-full rounded-md border border-border bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 outline-none focus:border-blue-500 transition-colors"
+              className="ds-input w-full pl-8"
             />
           </label>
           <label>
@@ -525,7 +493,7 @@ export function PipelineChecks({
                 setStatus(event.target.value);
                 setPage(1);
               }}
-              className="w-full rounded-md border border-border bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-blue-500 transition-colors"
+              className="ds-input w-full"
             >
               <option value="All">All statuses</option>
               {statusOptions.map((item) => (
@@ -538,16 +506,16 @@ export function PipelineChecks({
         </div>
 
         {loading ? (
-          <p className="py-6 text-center text-xs text-slate-500">Loading pipeline runs...</p>
+          <p className="py-6 text-center text-xs text-muted-foreground">Loading pipeline runs...</p>
         ) : loadError && runs.length === 0 ? null : runs.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border bg-slate-50/50 px-4 py-8 text-center">
-            <ShieldCheck className="mx-auto h-5 w-5 text-slate-400" />
-            <p className="mt-2 text-xs font-semibold text-slate-800">No pipeline runs recorded</p>
-            <p className="mt-1 text-xs text-slate-500">Run the local checks or connect a CI webhook to create a run.</p>
+          <div className="rounded-md border border-dashed border-border bg-background px-4 py-8 text-center">
+            <ShieldCheck className="mx-auto h-5 w-5 text-muted-foreground" />
+            <p className="mt-2 text-xs font-semibold text-foreground">No pipeline runs recorded</p>
+            <p className="mt-1 text-xs text-muted-foreground">Run the local checks or connect a CI webhook to create a run.</p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-md border border-dashed border-border px-4 py-8 text-center">
-            <p className="text-xs font-semibold text-slate-800">No runs match your filters</p>
+            <p className="text-xs font-semibold text-foreground">No runs match your filters</p>
             <button
               type="button"
               onClick={() => {
@@ -562,7 +530,7 @@ export function PipelineChecks({
         ) : (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Showing {visibleRuns.length} of {filtered.length} matching runs ({runs.length} total) · Passed includes runs with warnings
               </p>
               {totalPages > 1 && (
@@ -571,18 +539,18 @@ export function PipelineChecks({
                     type="button"
                     disabled={currentPage <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    className="ds-button ds-button-quiet min-h-8 px-2.5 py-1 text-xs"
                   >
                     Previous
                   </button>
-                  <span className="px-2 font-mono text-[11px] text-slate-600 tabular-nums">
+                  <span className="px-2 font-mono text-[11px] text-muted-foreground tabular-nums">
                     {currentPage} / {totalPages}
                   </span>
                   <button
                     type="button"
                     disabled={currentPage >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    className="ds-button ds-button-quiet min-h-8 px-2.5 py-1 text-xs"
                   >
                     Next
                   </button>
@@ -592,23 +560,23 @@ export function PipelineChecks({
             {visibleRuns.map((run) => (
               <article
                 key={run.id}
-                className="overflow-hidden rounded-md border border-border hover:border-violet-300/90 bg-white hover:shadow-md hover:shadow-violet-500/10 hover:-translate-y-0.5 transition-all duration-200"
+                className="ds-panel overflow-hidden focus-within:border-primary/40 transition-colors"
               >
                 <div className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h3 className="font-mono text-xs font-semibold text-slate-900">{run.id}</h3>
-                      <p className="mt-0.5 text-[11px] font-mono text-slate-500">{formatTime(run.time)}</p>
+                      <h3 className="font-mono text-xs font-semibold text-foreground">{run.id}</h3>
+                      <p className="mt-0.5 text-[11px] font-mono text-muted-foreground">{formatTime(run.time)}</p>
                     </div>
                     <Status value={run.status} />
                   </div>
-                  <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+                  <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
-                      <GitBranch className="h-3.5 w-3.5 text-slate-400" />
+                      <GitBranch className="h-3.5 w-3.5 text-muted-foreground" />
                       {run.branch || "Not specified"}
                     </span>
                     <span>
-                      Trigger commit <span className="font-mono text-slate-800">{run.commit_sha || "Not available"}</span>
+                      Trigger commit <span className="font-mono text-foreground">{run.commit_sha || "Not available"}</span>
                     </span>
                     <span className="break-all">By: {run.developer || "Unknown"}</span>
                   </div>
@@ -622,7 +590,7 @@ export function PipelineChecks({
                       <span
                         key={label}
                         className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] ${
-                          statusStyle[(value || "").toUpperCase()] || "border-slate-200 bg-slate-50 text-slate-700"
+                          statusStyle[(value || "").toUpperCase()] || "border-slate-200 bg-background text-foreground"
                         }`}
                       >
                         <span className="font-semibold">{label}</span>
@@ -631,42 +599,42 @@ export function PipelineChecks({
                     ))}
                   </div>
                 </div>
-                <details open={completedRun?.id === run.id || undefined} className="group/run border-t border-border bg-slate-50/50">
+                <details open={completedRun?.id === run.id || undefined} className="group/run border-t border-border bg-background">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs font-medium text-blue-600 hover:text-blue-700 marker:content-none [&::-webkit-details-marker]:hidden">
                     View check details
                     <ChevronDown className="h-3.5 w-3.5 transition-transform group-open/run:rotate-180" />
                   </summary>
                   <div className="space-y-3 px-4 pb-4">
                     {!run.details && (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         Detailed scanner results are unavailable for this run. Recorded check statuses are shown below.
                       </p>
                     )}
                     <div className="grid gap-3 md:grid-cols-2">
                       <CheckCard
                         title="SAST"
-                        icon={<Code2 className="h-3.5 w-3.5 text-slate-600" />}
+                        icon={<Code2 className="h-3.5 w-3.5 text-muted-foreground" />}
                         status={run.sast_status}
                         details={run.details?.sast}
                         fallbackScope="Backend Python source"
                       />
                       <CheckCard
                         title="Secrets"
-                        icon={<KeyRound className="h-3.5 w-3.5 text-slate-600" />}
+                        icon={<KeyRound className="h-3.5 w-3.5 text-muted-foreground" />}
                         status={run.secret_status}
                         details={run.details?.secrets}
                         fallbackScope="Backend source directory"
                       />
                       <CheckCard
                         title="Dependencies"
-                        icon={<PackageSearch className="h-3.5 w-3.5 text-slate-600" />}
+                        icon={<PackageSearch className="h-3.5 w-3.5 text-muted-foreground" />}
                         status={run.dependency_status}
                         details={run.details?.dependencies}
                         fallbackScope="Installed local Python environment"
                       />
                       <CheckCard
                         title="Container configuration"
-                        icon={<Container className="h-3.5 w-3.5 text-slate-600" />}
+                        icon={<Container className="h-3.5 w-3.5 text-muted-foreground" />}
                         status={run.container_status}
                         details={run.details?.container}
                         fallbackScope="Backend container configuration files"
@@ -675,9 +643,9 @@ export function PipelineChecks({
                     <button
                       type="button"
                       onClick={() => downloadRun(run)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                      className="ds-button ds-button-quiet"
                     >
-                      <Download className="h-3.5 w-3.5 text-slate-500" />
+                      <Download className="h-3.5 w-3.5 text-muted-foreground" />
                       Download run JSON
                     </button>
                   </div>

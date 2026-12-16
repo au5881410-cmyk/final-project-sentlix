@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { API_URL, apiFetch as fetch, getCachedData, setCachedData } from "@/lib/api";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -93,7 +93,6 @@ interface ApiTokenItem {
 type SettingsTab = "overview" | "ai" | "integrations" | "api" | "profile";
 type IntegrationFilter = "All" | "Connected" | "Disconnected";
 type ResponseMode = "deep" | "executive" | "concise";
-type AccentColor = "blue" | "emerald" | "indigo" | "amber" | "rose";
 
 const DEFAULT_POLICIES: AlertPolicies = {
   emailCritical: true,
@@ -126,102 +125,30 @@ const ALL_TOKEN_SCOPES = ["ci:scan", "findings:write", "threats:write", "cspm:re
 const TOKENS_STORAGE_KEY = "sentinelx_api_tokens_v1";
 const MODE_STORAGE_KEY = "sentinelx_assistant_mode";
 
-const ACCENT_MAP: Record<AccentColor, { border: string; glow: string; bar: string; shadow: string }> = {
-  blue: {
-    border: "hover:border-blue-400/70",
-    glow: "rgba(37, 99, 235, 0.08)",
-    bar: "via-blue-500",
-    shadow: "hover:shadow-blue-500/10",
-  },
-  emerald: {
-    border: "hover:border-emerald-400/70",
-    glow: "rgba(16, 185, 129, 0.08)",
-    bar: "via-emerald-500",
-    shadow: "hover:shadow-emerald-500/10",
-  },
-  indigo: {
-    border: "hover:border-indigo-400/70",
-    glow: "rgba(99, 102, 241, 0.08)",
-    bar: "via-indigo-500",
-    shadow: "hover:shadow-indigo-500/10",
-  },
-  amber: {
-    border: "hover:border-amber-400/70",
-    glow: "rgba(245, 158, 11, 0.09)",
-    bar: "via-amber-500",
-    shadow: "hover:shadow-amber-500/10",
-  },
-  rose: {
-    border: "hover:border-rose-400/70",
-    glow: "rgba(244, 63, 94, 0.08)",
-    bar: "via-rose-500",
-    shadow: "hover:shadow-rose-500/10",
-  },
-};
-
-function handleCardMouseMove(e: React.MouseEvent<HTMLElement>) {
-  const rect = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
-  e.currentTarget.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
-}
-
 function getProviderMonogram(int: Integration): { code: string; badgeClass: string } {
   const lower = `${int.id || ""} ${int.name}`.toLowerCase();
   if (lower.includes("aws") || lower.includes("amazon")) {
-    return { code: "AWS", badgeClass: "bg-amber-50 text-amber-700 border-amber-200" };
+    return { code: "AWS", badgeClass: "bg-warning/10 text-warning-foreground border-warning/25" };
   }
   if (lower.includes("gcp") || lower.includes("google")) {
-    return { code: "GCP", badgeClass: "bg-blue-50 text-blue-700 border-blue-200" };
+    return { code: "GCP", badgeClass: "bg-primary/5 text-primary border-primary/20" };
   }
   if (lower.includes("github")) {
-    return { code: "GH", badgeClass: "bg-slate-100 text-slate-800 border-slate-300" };
+    return { code: "GH", badgeClass: "bg-muted text-foreground border-border" };
   }
   if (lower.includes("slack")) {
-    return { code: "SLK", badgeClass: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200" };
+    return { code: "SLK", badgeClass: "bg-muted text-foreground border-border" };
   }
   if (lower.includes("azure")) {
-    return { code: "AZ", badgeClass: "bg-sky-50 text-sky-700 border-sky-200" };
+    return { code: "AZ", badgeClass: "bg-info/10 text-info-foreground border-info/25" };
   }
-  return { code: "API", badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200" };
+  return { code: "API", badgeClass: "bg-primary/5 text-primary border-primary/20" };
 }
 
 function formatAiBadgeLabel(aiConfig: AIConfig): string {
   if (!aiConfig.configured) return "Local Summary Mode";
   const provider = aiConfig.provider && aiConfig.provider !== "Local Summary Mode" ? aiConfig.provider : "AI Engine";
   return `${provider} Active`;
-}
-
-function SpotlightCard({
-  accent = "blue",
-  hoverLift = false,
-  className = "",
-  children,
-}: {
-  accent?: AccentColor;
-  hoverLift?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  const palette = ACCENT_MAP[accent];
-  return (
-    <div
-      onMouseMove={handleCardMouseMove}
-      className={`relative overflow-hidden group bg-surface border border-gray-200/90 ${palette.border} rounded-2xl shadow-xs hover:shadow-lg ${palette.shadow} ${
-        hoverLift ? "hover:-translate-y-1.5" : "hover:-translate-y-0.5"
-      } transition-all duration-300 ease-out ${className}`}
-    >
-      <div
-        className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        style={{
-          background: `radial-gradient(360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), ${palette.glow}, transparent 80%)`,
-        }}
-      />
-      <div
-        className={`pointer-events-none absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent ${palette.bar} to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center z-20`}
-      />
-      {children}
-    </div>
-  );
 }
 
 function ToggleSwitch({
@@ -240,13 +167,13 @@ function ToggleSwitch({
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/30 ${
-        checked ? "bg-primary" : "bg-gray-200"
+      className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border-2 transition-colors duration-200 ease-in-out ${
+        checked ? "border-primary bg-primary" : "border-muted-foreground/60 bg-muted"
       }`}
     >
       <span
-        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-          checked ? "translate-x-4" : "translate-x-0"
+        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full transition-[transform,background-color] duration-200 ease-in-out ${
+          checked ? "translate-x-4.5 bg-on-primary" : "translate-x-0.5 bg-muted-foreground"
         }`}
       />
     </button>
@@ -704,15 +631,15 @@ export default function SettingsPage() {
 
 
   const aiCopilotCard = (
-    <SpotlightCard accent="amber" className="w-full">
-      <div className="relative z-10 px-5 py-4 border-b border-gray-200 bg-gradient-to-r from-slate-50 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3">
+    <div className="ds-panel min-w-0">
+      <div className="border-b border-border px-4 py-4 sm:px-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-            <Sparkles className="w-4 h-4 text-amber-600" />
+          <div className="w-9 h-9 rounded-xl bg-warning/10 border border-warning/25 flex items-center justify-center shrink-0">
+            <Sparkles aria-hidden="true" className="w-4 h-4 text-warning-foreground" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-gray-900">AI Copilot & Multi-Provider LLM Engine</h2>
-            <p className="text-[11px] text-muted">
+            <h2 className="text-sm font-bold text-foreground">AI Copilot & Multi-Provider LLM Engine</h2>
+            <p className="text-[11px] text-muted-foreground">
               Automatic key failover across Groq, Google Gemini, xAI Grok & OpenAI before Local Summary fallback
             </p>
           </div>
@@ -722,51 +649,51 @@ export default function SettingsPage() {
           type="button"
           onClick={handleVerifyAiConnection}
           disabled={testingAiKey}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 bg-white hover:bg-gray-50 hover:border-blue-300 text-gray-700 transition-all shadow-2xs disabled:opacity-50"
+          className="ds-button ds-button-secondary"
         >
-          <Activity className={`w-3.5 h-3.5 text-primary ${testingAiKey ? "animate-spin" : ""}`} />
+          <Activity aria-hidden="true" className={`w-3.5 h-3.5 text-primary ${testingAiKey ? "animate-spin" : ""}`} />
           {testingAiKey ? "Verifying..." : "Test Live Connection"}
         </button>
       </div>
 
-      <div className="relative z-10 p-5 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50/80 border border-slate-200/80 rounded-xl p-3.5 text-xs">
+      <div className="space-y-5 p-4 sm:p-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-background border border-border rounded-xl p-3.5 text-xs">
           <div>
-            <span className="text-[11px] text-muted block">Active Provider Status</span>
+            <span className="text-[11px] text-muted-foreground block">Active Provider Status</span>
             <span
               className={`inline-flex items-center gap-1.5 font-bold mt-1 ${
-                aiConfig.configured ? "text-emerald-700" : "text-amber-700"
+                aiConfig.configured ? "text-success-foreground" : "text-warning-foreground"
               }`}
             >
               {aiConfig.configured ? (
                 <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <CheckCircle2 aria-hidden="true" className="w-3.5 h-3.5 text-success-foreground shrink-0" />
                   {formatAiBadgeLabel(aiConfig)}
                 </>
               ) : (
                 <>
-                  <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <AlertCircle aria-hidden="true" className="w-3.5 h-3.5 text-warning-foreground shrink-0" />
                   Local Summary Mode
                 </>
               )}
             </span>
           </div>
           <div>
-            <span className="text-[11px] text-muted block">Active Key (Masked)</span>
-            <span className="font-mono font-semibold text-gray-800 mt-1 block truncate">{aiConfig.masked_key}</span>
+            <span className="text-[11px] text-muted-foreground block">Active Key (Masked)</span>
+            <span className="font-mono font-semibold text-foreground mt-1 block truncate">{aiConfig.masked_key}</span>
           </div>
           <div>
-            <span className="text-[11px] text-muted block">Inference Engine</span>
-            <span className="font-mono font-semibold text-indigo-700 mt-1 block truncate">{aiConfig.engine}</span>
+            <span className="text-[11px] text-muted-foreground block">Inference Engine</span>
+            <span className="font-mono font-semibold text-primary mt-1 block truncate">{aiConfig.engine}</span>
           </div>
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="font-semibold uppercase tracking-wider text-muted flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-primary" /> Provider Failover Chain
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <Layers aria-hidden="true" className="w-3.5 h-3.5 text-primary" /> Provider Failover Chain
             </span>
-            <span className="text-muted">
+            <span className="text-muted-foreground">
               {(aiConfig.available_providers?.length || 0) > 0
                 ? `${aiConfig.available_providers?.length} configured key(s) detected`
                 : "No live cloud API key active"}
@@ -778,29 +705,29 @@ export default function SettingsPage() {
                 <span
                   className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
                     item.active
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200 shadow-2xs"
+                      ? "bg-success/10 text-success-foreground border-success/25"
                       : item.detected
-                      ? "bg-blue-50 text-blue-700 border-blue-200"
-                      : "bg-gray-50 text-gray-500 border-gray-200"
+                      ? "bg-primary/5 text-primary border-primary/20"
+                      : "bg-background text-muted-foreground border-border"
                   }`}
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      item.active ? "bg-emerald-500 animate-pulse" : item.detected ? "bg-blue-500" : "bg-gray-300"
+                      item.active ? "bg-success" : item.detected ? "bg-primary" : "bg-muted-foreground"
                     }`}
                   />
                   {item.name}
                   {item.active && <span className="text-[9px] uppercase font-bold opacity-80">• Primary</span>}
                 </span>
-                {idx < providerChain.length - 1 && <ArrowRight className="w-3 h-3 text-gray-400" />}
+                {idx < providerChain.length - 1 && <ArrowRight aria-hidden="true" className="w-3 h-3 text-muted-foreground" />}
               </div>
             ))}
-            <ArrowRight className="w-3 h-3 text-gray-400" />
+            <ArrowRight aria-hidden="true" className="w-3 h-3 text-muted-foreground" />
             <span
               className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
                 !aiConfig.configured
-                  ? "bg-amber-50 text-amber-800 border-amber-300"
-                  : "bg-slate-50 text-slate-600 border-slate-200"
+                  ? "bg-warning/10 text-warning-foreground border-warning/25"
+                  : "bg-background text-muted-foreground border-border"
               }`}
             >
               Local Summary Fallback
@@ -808,57 +735,59 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <form onSubmit={handleUpdateAiKey} className="space-y-2.5 pt-1 border-t border-gray-100">
-          <label className="block text-xs font-semibold text-gray-700">
+        <form onSubmit={handleUpdateAiKey} className="space-y-2.5 border-t border-border pt-3">
+          <label htmlFor="runtime-provider-key" className="block text-xs font-semibold text-foreground">
             Configure Runtime Provider Key (
-            <code className="px-1 py-0.5 rounded bg-slate-100 text-indigo-700 font-mono">GROQ</code> /{" "}
-            <code className="px-1 py-0.5 rounded bg-slate-100 text-indigo-700 font-mono">GEMINI</code> /{" "}
-            <code className="px-1 py-0.5 rounded bg-slate-100 text-indigo-700 font-mono">XAI</code> /{" "}
-            <code className="px-1 py-0.5 rounded bg-slate-100 text-indigo-700 font-mono">OPENAI</code>)
+            <code className="px-1 py-0.5 rounded bg-muted text-primary font-mono">GROQ</code> /{" "}
+            <code className="px-1 py-0.5 rounded bg-muted text-primary font-mono">GEMINI</code> /{" "}
+            <code className="px-1 py-0.5 rounded bg-muted text-primary font-mono">XAI</code> /{" "}
+            <code className="px-1 py-0.5 rounded bg-muted text-primary font-mono">OPENAI</code>)
           </label>
           <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <input
+                id="runtime-provider-key"
                 type={showKeyInput ? "text" : "password"}
                 value={newAiKey}
                 onChange={(e) => setNewAiKey(e.target.value)}
                 placeholder="Paste Groq (gsk_...), AI Studio (AIza...), Vertex (AQ...), xAI (xai-...), or OpenAI (sk-...) key"
-                className="w-full pl-3.5 pr-9 py-2 text-xs font-mono bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:bg-white transition-colors text-gray-900"
+                className="ds-input w-full pr-12 font-mono"
               />
               <button
                 type="button"
                 onClick={() => setShowKeyInput((v) => !v)}
                 aria-label={showKeyInput ? "Hide key" : "Reveal key"}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                aria-pressed={showKeyInput}
+                className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                {showKeyInput ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showKeyInput ? <EyeOff aria-hidden="true" className="w-4 h-4" /> : <Eye aria-hidden="true" className="w-4 h-4" />}
               </button>
             </div>
             <button
               type="submit"
               disabled={!newAiKey.trim() || savingAiKey}
-              className="px-4 py-2 bg-primary hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-all shadow-2xs disabled:opacity-50 shrink-0"
+              className="ds-button ds-button-primary shrink-0"
             >
               {savingAiKey ? "Validating..." : "Save & Verify Key"}
             </button>
           </div>
-          <p className="text-[11px] text-muted">
+          <p className="text-[11px] text-muted-foreground">
             Keys are routed automatically by prefix without overwriting secondary backup providers in runtime failover.
           </p>
         </form>
       </div>
-    </SpotlightCard>
+    </div>
   );
 
   const aiPreferencesSideCard = (
-    <SpotlightCard accent="indigo" className="p-5 space-y-4">
+    <div className="ds-panel min-w-0 space-y-4 p-4 sm:p-5">
       <div className="flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-center">
-          <Sliders className="w-4 h-4 text-indigo-600" />
+        <div className="w-8 h-8 shrink-0 rounded-lg bg-primary/5 border border-primary/20 flex items-center justify-center">
+          <Sliders aria-hidden="true" className="w-4 h-4 text-primary" />
         </div>
         <div>
-          <h3 className="text-sm font-bold text-gray-900">Default Copilot Brief Style</h3>
-          <p className="text-[11px] text-muted">Applied automatically when opening AI Assistant</p>
+          <h2 className="text-sm font-bold text-foreground">Default Copilot Brief Style</h2>
+          <p className="text-[11px] text-muted-foreground">Applied automatically when opening AI Assistant</p>
         </div>
       </div>
 
@@ -886,23 +815,24 @@ export default function SettingsPage() {
               key={modeOpt.id}
               type="button"
               onClick={() => handleAssistantModeChange(modeOpt.id)}
-              className={`w-full text-left p-3 rounded-xl border transition-all ${
+              aria-pressed={active}
+              className={`w-full text-left p-3 rounded-xl border transition-colors ${
                 active
-                  ? "bg-indigo-50/80 border-indigo-300 shadow-2xs"
-                  : "bg-slate-50/60 border-gray-200 hover:bg-white hover:border-gray-300"
+                  ? "bg-primary/5 border-primary/40"
+                  : "bg-background border-border hover:bg-muted hover:border-primary/20"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className={`text-xs font-bold ${active ? "text-indigo-800" : "text-gray-900"}`}>
+                <span className={`text-xs font-bold ${active ? "text-primary" : "text-foreground"}`}>
                   {modeOpt.title}
                 </span>
                 {active && (
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-600 text-white">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-on-primary">
                     Default
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-muted mt-1">{modeOpt.desc}</p>
+              <p className="text-[11px] text-muted-foreground mt-1">{modeOpt.desc}</p>
             </button>
           );
         })}
@@ -910,40 +840,40 @@ export default function SettingsPage() {
 
       <Link
         href="/assistant"
-        className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors"
+        className="ds-button ds-button-secondary w-full"
       >
-        Launch AI Copilot <ArrowRight className="w-3.5 h-3.5" />
+        Launch AI Copilot <ArrowRight aria-hidden="true" className="w-3.5 h-3.5" />
       </Link>
-    </SpotlightCard>
+    </div>
   );
 
   const integrationsCard = (
-    <SpotlightCard accent="blue" className="w-full">
-      <div className="relative z-10 px-5 py-4 border-b border-gray-200 bg-gradient-to-r from-slate-50 via-white to-blue-50/30 flex flex-col gap-3">
+    <div className="ds-panel min-w-0">
+      <div className="border-b border-border px-4 py-4 sm:px-5 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
-              <Cloud className="w-4 h-4 text-blue-600" />
+            <div className="w-9 h-9 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-center shrink-0">
+              <Cloud aria-hidden="true" className="w-4 h-4 text-primary" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-gray-900">Cloud CSPM & DevSecOps Connectors</h2>
-              <p className="text-[11px] text-muted">
+              <h2 className="text-sm font-bold text-foreground">Cloud CSPM & DevSecOps Connectors</h2>
+              <p className="text-[11px] text-muted-foreground">
                 Active telemetry streams for cloud posture checks, container scanning, and incident alerting
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-success/10 text-success-foreground border border-success/25">
               {connectedCount} / {integrations.length || 5} Active
             </span>
             <button
               type="button"
               onClick={handleSyncAllIntegrations}
               disabled={syncingAll || connectedCount === 0}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-50 hover:border-blue-300 text-gray-700 transition-all disabled:opacity-50"
+              className="ds-button ds-button-secondary"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-primary ${syncingAll ? "animate-spin" : ""}`} />
+              <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 text-primary ${syncingAll ? "animate-spin" : ""}`} />
               {syncingAll ? "Syncing All..." : "Sync All Active"}
             </button>
           </div>
@@ -951,36 +881,38 @@ export default function SettingsPage() {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="relative flex-1 max-w-sm">
-            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search aria-hidden="true" className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
             <input
-              type="text"
+              type="search"
+              aria-label="Search connectors"
               value={integrationSearch}
               onChange={(e) => setIntegrationSearch(e.target.value)}
               placeholder="Filter connectors by name, region, account..."
-              className="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/25 text-gray-900"
+              className="ds-input w-full pl-9 pr-10 [&::-webkit-search-cancel-button]:hidden"
             />
             {integrationSearch && (
               <button
                 type="button"
                 onClick={() => setIntegrationSearch("")}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                className="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                <X className="w-3.5 h-3.5" />
+                <X aria-hidden="true" className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          <div className="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-semibold self-start sm:self-auto">
+          <div className="inline-flex items-center gap-1 bg-muted p-1 rounded-lg border border-border text-[11px] font-semibold self-start sm:self-auto">
             {(["All", "Connected", "Disconnected"] as const).map((statusOpt) => (
               <button
                 key={statusOpt}
                 type="button"
                 onClick={() => setIntegrationFilter(statusOpt)}
-                className={`px-2.5 py-1 rounded-md transition-all ${
+                aria-pressed={integrationFilter === statusOpt}
+                className={`min-h-7 px-2.5 py-1 rounded-md transition-colors ${
                   integrationFilter === statusOpt
-                    ? "bg-white text-primary shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-card text-primary"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {statusOpt}
@@ -990,9 +922,9 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <div className="relative z-10 divide-y divide-gray-100">
+      <div className="divide-y divide-border">
         {filteredIntegrations.length === 0 ? (
-          <div className="p-8 text-center text-xs text-muted">
+          <div className="p-8 text-center text-xs text-muted-foreground">
             No connectors match the current filter criteria.
           </div>
         ) : (
@@ -1004,7 +936,7 @@ export default function SettingsPage() {
             return (
               <div
                 key={int.id || i}
-                className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
+                className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-background transition-colors"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <div
@@ -1014,16 +946,16 @@ export default function SettingsPage() {
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-semibold text-gray-900">{int.name}</h3>
+                      <h3 className="text-sm font-semibold text-foreground">{int.name}</h3>
                       {int.category && (
-                        <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border">
                           {int.category}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2.5 text-xs text-muted flex-wrap">
+                    <div className="flex items-center gap-2.5 text-xs text-muted-foreground flex-wrap">
                       {int.account && (
-                        <span className="font-mono text-[11px] text-gray-600 bg-gray-100 px-1.5 py-0.5 rounded truncate max-w-[230px]">
+                        <span className="max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                           {int.account}
                         </span>
                       )}
@@ -1033,15 +965,15 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 self-end sm:self-center shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:self-center">
                   {isConnected ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-success/10 text-success-foreground border border-success/25">
+                      <span className="w-1.5 h-1.5 rounded-full bg-success" />
                       Connected
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 border border-gray-200">
-                      <XCircle className="w-3.5 h-3.5 text-gray-400" /> Disconnected
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-muted text-muted-foreground border border-border">
+                      <XCircle aria-hidden="true" className="w-3.5 h-3.5 text-muted-foreground" /> Disconnected
                     </span>
                   )}
 
@@ -1050,10 +982,11 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => handleIntegrationAction(int.name, "sync")}
                       disabled={isSyncing}
+                      aria-label={`Sync ${int.name} telemetry`}
                       title="Sync telemetry now"
-                      className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors disabled:opacity-50"
+                      className="ds-button ds-button-quiet min-h-8 min-w-8 p-1.5"
                     >
-                      <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-primary" : ""}`} />
+                      <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-primary" : ""}`} />
                     </button>
                   )}
 
@@ -1061,10 +994,10 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => handleIntegrationAction(int.name, "toggle")}
                     disabled={isToggling}
-                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                    className={`ds-button ${
                       isConnected
-                        ? "border-rose-200 text-rose-600 hover:bg-rose-50"
-                        : "border-blue-200 bg-blue-50/50 text-blue-700 hover:bg-blue-100"
+                        ? "ds-button-danger"
+                        : "ds-button-secondary"
                     }`}
                   >
                     {isToggling ? "Updating..." : isConnected ? "Disconnect" : "Connect"}
@@ -1075,62 +1008,62 @@ export default function SettingsPage() {
           })
         )}
       </div>
-    </SpotlightCard>
+    </div>
   );
 
   const apiWebhooksCard = (
-    <SpotlightCard accent="indigo" className="w-full">
-      <div className="relative z-10 px-5 py-4 border-b border-gray-200 bg-gradient-to-r from-slate-50 via-white to-indigo-50/30 flex items-center justify-between gap-2">
+    <div className="ds-panel min-w-0">
+      <div className="border-b border-border px-4 py-4 sm:px-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center shrink-0">
-            <Key className="w-4 h-4 text-indigo-600" />
+          <div className="w-9 h-9 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-center shrink-0">
+            <Key aria-hidden="true" className="w-4 h-4 text-primary" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-gray-900">API Tokens & GitHub CI/CD Webhook</h2>
-            <p className="text-[11px] text-muted">
+            <h2 className="text-sm font-bold text-foreground">API Tokens & GitHub CI/CD Webhook</h2>
+            <p className="text-[11px] text-muted-foreground">
               Authenticate external scanners, GitHub Actions workflows, and automated telemetry ingestion
             </p>
           </div>
         </div>
-        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-primary/5 text-primary border border-primary/20 shrink-0">
           {apiTokens.length} Scoped Key(s)
         </span>
       </div>
 
-      <div className="relative z-10 p-5 space-y-6">
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/90 space-y-3">
+      <div className="space-y-6 p-4 sm:p-5">
+        <div className="p-4 rounded-xl bg-background border border-border space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
-              <Webhook className="w-4 h-4 text-primary" />
+            <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+              <Webhook aria-hidden="true" className="w-4 h-4 text-primary" />
               GitHub Push Webhook Endpoint
             </span>
             <button
               type="button"
               onClick={handleTriggerWebhookTest}
               disabled={testingWebhook}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 hover:border-blue-300 text-gray-700 transition-colors disabled:opacity-50"
+              className="ds-button ds-button-secondary"
             >
-              <Zap className={`w-3.5 h-3.5 text-primary ${testingWebhook ? "animate-pulse" : ""}`} />
+              <Zap aria-hidden="true" className={`w-3.5 h-3.5 text-primary ${testingWebhook ? "animate-spin" : ""}`} />
               {testingWebhook ? "Dispatching..." : "Trigger Test Scan"}
             </button>
           </div>
           <div className="flex items-center gap-2">
-            <code className="flex-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs font-mono text-gray-800 overflow-x-auto">
+            <code className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground wrap-anywhere">
               {webhookEndpoint}
             </code>
             <button
               type="button"
               onClick={() => copyText(webhookEndpoint, "webhook-url")}
-              className="px-3 py-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 text-xs font-semibold text-gray-700 flex items-center gap-1.5 shrink-0"
+              className="ds-button ds-button-quiet shrink-0"
             >
               {copiedId === "webhook-url" ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700">Copied</span>
+                  <Check aria-hidden="true" className="w-3.5 h-3.5 text-success-foreground" />
+                  <span className="text-success-foreground">Copied</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5" />
+                  <Copy aria-hidden="true" className="w-3.5 h-3.5" />
                   <span>Copy URL</span>
                 </>
               )}
@@ -1140,15 +1073,15 @@ export default function SettingsPage() {
             <div
               className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-[11px] font-medium ${
                 webhookLastResult.ok
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                  : "bg-rose-50 border-rose-200 text-rose-800"
+                  ? "bg-success/10 border-success/25 text-success-foreground"
+                  : "bg-destructive/5 border-destructive/25 text-critical-foreground"
               }`}
             >
               <span className="flex items-center gap-1.5">
                 {webhookLastResult.ok ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <CheckCircle2 aria-hidden="true" className="w-3.5 h-3.5 text-success-foreground shrink-0" />
                 ) : (
-                  <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <AlertCircle aria-hidden="true" className="w-3.5 h-3.5 text-destructive shrink-0" />
                 )}
                 {webhookLastResult.message}
               </span>
@@ -1158,30 +1091,30 @@ export default function SettingsPage() {
         </div>
 
         {latestCreatedToken && (
-          <div className="p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-200 space-y-2">
+          <div className="p-3.5 rounded-xl bg-success/10 border border-success/25 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <span className="text-xs font-bold text-success-foreground flex items-center gap-1.5">
+                <CheckCircle2 aria-hidden="true" className="w-4 h-4 text-success-foreground" />
                 New Token Created: {latestCreatedToken.label}
               </span>
               <button
                 type="button"
                 onClick={() => setLatestCreatedToken(null)}
-                className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                className="text-[11px] font-semibold text-success-foreground hover:underline"
               >
                 Done
               </button>
             </div>
             <div className="flex items-center gap-2">
-              <code className="flex-1 px-2.5 py-1.5 rounded bg-white border border-emerald-200 font-mono text-xs text-emerald-950 overflow-x-auto">
+              <code className="min-w-0 flex-1 rounded-lg border border-success/25 bg-card px-3 py-2 font-mono text-xs text-success-foreground wrap-anywhere">
                 {latestCreatedToken.token}
               </code>
               <button
                 type="button"
                 onClick={() => copyText(latestCreatedToken.token, "latest-secret-token")}
-                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                className="ds-button ds-button-secondary shrink-0"
               >
-                {copiedId === "latest-secret-token" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedId === "latest-secret-token" ? <Check aria-hidden="true" className="w-3.5 h-3.5" /> : <Copy aria-hidden="true" className="w-3.5 h-3.5" />}
                 {copiedId === "latest-secret-token" ? "Copied" : "Copy Secret"}
               </button>
             </div>
@@ -1189,24 +1122,26 @@ export default function SettingsPage() {
         )}
 
         <form onSubmit={handleGenerateToken} className="space-y-3">
+          <label htmlFor="new-token-description" className="block text-xs font-semibold text-foreground">Token description</label>
           <div className="flex flex-col sm:flex-row gap-2.5">
             <input
+              id="new-token-description"
               type="text"
               value={newTokenLabel}
               onChange={(e) => setNewTokenLabel(e.target.value)}
-              placeholder="Token description (e.g. Production Kubernetes Agent)"
-              className="flex-1 px-3.5 py-2 text-xs bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 text-gray-900"
+              placeholder="e.g. Production Kubernetes agent"
+              className="ds-input min-w-0 flex-1"
             />
             <button
               type="submit"
-              className="bg-primary hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 shrink-0"
+              className="ds-button ds-button-primary shrink-0"
             >
-              <Plus className="w-4 h-4" />
+              <Plus aria-hidden="true" className="w-4 h-4" />
               Generate New API Key
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-muted mr-1">Token Scopes:</span>
+            <span className="text-[11px] font-semibold text-muted-foreground mr-1">Token Scopes:</span>
             {ALL_TOKEN_SCOPES.map((scope) => {
               const selected = selectedScopes.includes(scope);
               return (
@@ -1215,10 +1150,10 @@ export default function SettingsPage() {
                   type="button"
                   aria-pressed={selected}
                   onClick={() => toggleScope(scope)}
-                  className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-md border transition-colors ${
+                  className={`inline-flex items-center gap-1 text-[11px] font-mono min-h-7 px-2 rounded-md border transition-colors ${
                     selected
-                      ? "bg-indigo-600 text-white border-indigo-600"
-                      : "bg-slate-50 text-slate-600 border-slate-200 hover:border-indigo-300"
+                      ? "bg-primary text-on-primary border-primary"
+                      : "bg-background text-muted-foreground border-border hover:border-primary/40"
                   }`}
                 >
                   {selected ? (
@@ -1234,32 +1169,32 @@ export default function SettingsPage() {
         </form>
 
         <div className="space-y-2.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Active Scoped Tokens</h3>
-          <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Active Scoped Tokens</h3>
+          <div className="divide-y divide-border border border-border rounded-xl overflow-hidden">
             {apiTokens.length === 0 ? (
-              <div className="p-6 text-center text-xs text-muted bg-white">
+              <div className="p-6 text-center text-xs text-muted-foreground bg-card">
                 No active API tokens. Generate one above to authenticate CI/CD runners.
               </div>
             ) : (
               apiTokens.map((item) => (
                 <div
                   key={item.id}
-                  className="p-3.5 bg-white hover:bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
+                  className="p-3.5 bg-card hover:bg-background flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-gray-900">{item.label}</span>
+                      <span className="wrap-anywhere text-xs font-bold text-foreground">{item.label}</span>
                       {item.scopes.map((scope) => (
                         <span
                           key={scope}
-                          className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/70"
+                          className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/5 text-primary border border-primary/20"
                         >
                           {scope}
                         </span>
                       ))}
                     </div>
-                    <div className="flex items-center gap-3 text-[11px] text-muted flex-wrap">
-                      <code className="font-mono text-gray-700 bg-gray-100 px-1.5 py-0.5 rounded">
+                    <div className="flex items-center gap-3 text-[11px] text-muted-foreground flex-wrap">
+                      <code className="max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">
                         {item.token || item.prefix}
                       </code>
                       <span>Created: {item.created}</span>
@@ -1271,16 +1206,16 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => copyText(item.token || item.prefix, item.id)}
-                      className="px-2.5 py-1 text-xs font-medium rounded-md border border-gray-200 hover:bg-gray-100 text-gray-700 flex items-center gap-1"
+                      className="ds-button ds-button-quiet"
                     >
                       {copiedId === item.id ? (
                         <>
-                          <Check className="w-3 h-3 text-emerald-600" />
-                          <span className="text-emerald-700">Copied</span>
+                          <Check aria-hidden="true" className="w-3 h-3 text-success-foreground" />
+                          <span className="text-success-foreground">Copied</span>
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3 h-3" />
+                          <Copy aria-hidden="true" className="w-3 h-3" />
                           <span>Copy</span>
                         </>
                       )}
@@ -1288,10 +1223,11 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => handleRevokeToken(item.id, item.label)}
-                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md border border-transparent hover:border-rose-200 transition-colors"
+                      className="ds-button ds-button-danger min-h-8 min-w-8 p-1.5"
+                      aria-label={`Revoke ${item.label}`}
                       title="Revoke token"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 aria-hidden="true" className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -1300,29 +1236,30 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
-    </SpotlightCard>
+    </div>
   );
 
   const webhookSnippetsCard = (
-    <SpotlightCard accent="blue" className="p-5 space-y-4">
+    <div className="ds-panel min-w-0 space-y-4 p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center">
-            <Terminal className="w-4 h-4 text-slate-700" />
+          <div className="w-8 h-8 shrink-0 rounded-lg bg-muted border border-border flex items-center justify-center">
+            <Terminal aria-hidden="true" className="w-4 h-4 text-foreground" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-gray-900">Webhook Integration Snippet</h3>
-            <p className="text-[11px] text-muted">Drop directly into terminal or GitHub Actions</p>
+            <h2 className="text-sm font-bold text-foreground">Webhook Integration Snippet</h2>
+            <p className="text-[11px] text-muted-foreground">Drop directly into terminal or GitHub Actions</p>
           </div>
         </div>
       </div>
 
-      <div className="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-semibold">
+      <div className="inline-flex items-center gap-1 bg-muted p-1 rounded-lg border border-border text-[11px] font-semibold">
         <button
           type="button"
           onClick={() => setSnippetTab("curl")}
-          className={`px-2.5 py-1 rounded-md transition-all ${
-            snippetTab === "curl" ? "bg-white text-primary shadow-2xs" : "text-slate-600 hover:text-slate-900"
+          aria-pressed={snippetTab === "curl"}
+          className={`min-h-7 px-2.5 py-1 rounded-md transition-colors ${
+            snippetTab === "curl" ? "bg-card text-primary" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           cURL
@@ -1330,78 +1267,82 @@ export default function SettingsPage() {
         <button
           type="button"
           onClick={() => setSnippetTab("github")}
-          className={`px-2.5 py-1 rounded-md transition-all ${
-            snippetTab === "github" ? "bg-white text-primary shadow-2xs" : "text-slate-600 hover:text-slate-900"
+          aria-pressed={snippetTab === "github"}
+          className={`min-h-7 px-2.5 py-1 rounded-md transition-colors ${
+            snippetTab === "github" ? "bg-card text-primary" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           GitHub Actions YAML
         </button>
       </div>
 
-      <pre className="p-3.5 rounded-xl bg-slate-950 text-slate-100 text-[11px] font-mono overflow-x-auto leading-relaxed border border-slate-800">
+      <pre className="p-3.5 rounded-xl bg-background text-foreground text-xs font-mono whitespace-pre-wrap wrap-anywhere leading-relaxed border border-border">
         {snippetTab === "curl" ? curlSnippet : githubYamlSnippet}
       </pre>
 
       <button
         type="button"
         onClick={() => copyText(snippetTab === "curl" ? curlSnippet : githubYamlSnippet, `snippet-${snippetTab}`)}
-        className="w-full py-2 px-3 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+        className="ds-button ds-button-secondary w-full"
       >
         {copiedId === `snippet-${snippetTab}` ? (
           <>
-            <Check className="w-3.5 h-3.5 text-emerald-400" /> Copied Snippet
+            <Check aria-hidden="true" className="w-3.5 h-3.5 text-success-foreground" /> Copied Snippet
           </>
         ) : (
           <>
-            <Copy className="w-3.5 h-3.5" /> Copy {snippetTab === "curl" ? "cURL Command" : "Workflow Step"}
+            <Copy aria-hidden="true" className="w-3.5 h-3.5" /> Copy {snippetTab === "curl" ? "cURL Command" : "Workflow Step"}
           </>
         )}
       </button>
-    </SpotlightCard>
+    </div>
   );
 
   const operatorProfileCard = (
-    <SpotlightCard accent="emerald" className="w-full">
-      <div className="relative z-10 px-5 py-4 border-b border-gray-200 bg-gradient-to-r from-slate-50 via-white to-emerald-50/30 flex items-center gap-2.5">
-        <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-          <UserIcon className="w-4 h-4 text-emerald-600" />
+    <div className="ds-panel min-w-0">
+      <div className="border-b border-border px-4 py-4 sm:px-5 flex items-center gap-2.5">
+        <div className="w-9 h-9 rounded-xl bg-success/10 border border-success/25 flex items-center justify-center shrink-0">
+          <UserIcon aria-hidden="true" className="w-4 h-4 text-success-foreground" />
         </div>
         <div>
-          <h2 className="text-sm font-bold text-gray-900">Operator Profile</h2>
-          <p className="text-[11px] text-muted">Authenticated SOC identity & active session</p>
+          <h2 className="text-sm font-bold text-foreground">Operator Profile</h2>
+          <p className="text-[11px] text-muted-foreground">Authenticated SOC identity & active session</p>
         </div>
       </div>
 
-      <form onSubmit={handleSaveProfile} className="relative z-10 p-5 space-y-4">
+      <form onSubmit={handleSaveProfile} className="space-y-4 p-4 sm:p-5">
         <div>
-          <label className="block text-[11px] text-muted mb-1 uppercase font-semibold">Display Name</label>
+          <label htmlFor="operator-display-name" className="mb-1.5 block text-xs font-semibold text-foreground">Display name</label>
           <input
+            id="operator-display-name"
             type="text"
+            autoComplete="name"
             value={editName}
             onChange={(e) => setEditName(e.target.value)}
-            className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-xs font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:bg-white transition-colors"
+            className="ds-input w-full"
           />
         </div>
         <div>
-          <label className="block text-[11px] text-muted mb-1 uppercase font-semibold">Email Address</label>
+          <label htmlFor="operator-email" className="mb-1.5 block text-xs font-semibold text-foreground">Email address</label>
           <input
+            id="operator-email"
             type="email"
             disabled
             value={userProfile.email}
-            className="w-full bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-xs font-mono text-gray-600"
+            className="ds-input w-full bg-muted font-mono text-muted-foreground"
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] text-muted mb-1 uppercase font-semibold">Clearance Role</label>
-            <div className="bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span className="mb-1.5 block text-xs font-semibold text-foreground">Clearance role</span>
+            <div className="bg-muted border border-border rounded-lg px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <Lock aria-hidden="true" className="w-3.5 h-3.5 text-success-foreground shrink-0" />
               <span className="truncate">Super Admin</span>
             </div>
           </div>
           <div>
-            <label className="block text-[11px] text-muted mb-1 uppercase font-semibold">Active Sessions</label>
-            <div className="bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-xs font-mono font-semibold text-gray-700">
+            <span className="mb-1.5 block text-xs font-semibold text-foreground">Active sessions</span>
+            <div className="bg-muted border border-border rounded-lg px-3 py-2 text-xs font-mono font-semibold text-foreground">
               {userProfile.active_sessions} Bearer Token(s)
             </div>
           </div>
@@ -1410,24 +1351,24 @@ export default function SettingsPage() {
         <button
           type="submit"
           disabled={savingProfile}
-          className="w-full bg-gray-900 hover:bg-gray-800 text-white font-semibold text-xs px-4 py-2.5 rounded-lg transition-colors disabled:opacity-50"
+          className="ds-button ds-button-primary w-full"
         >
           {savingProfile ? "Saving Profile..." : "Update Operator Profile"}
         </button>
       </form>
-    </SpotlightCard>
+    </div>
   );
 
   const alertPoliciesCard = (
-    <SpotlightCard accent="rose" className="w-full">
-      <div className="relative z-10 px-5 py-4 border-b border-gray-200 bg-gradient-to-r from-slate-50 via-white to-rose-50/30 flex items-center justify-between gap-2">
+    <div className="ds-panel min-w-0">
+      <div className="border-b border-border px-4 py-4 sm:px-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
-            <Bell className="w-4 h-4 text-rose-600" />
+          <div className="w-9 h-9 rounded-xl bg-destructive/5 border border-destructive/25 flex items-center justify-center shrink-0">
+            <Bell aria-hidden="true" className="w-4 h-4 text-destructive" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-gray-900">Alerting & Detection Policies</h2>
-            <p className="text-[11px] text-muted">SOC notification routing and IDS automation</p>
+            <h2 className="text-sm font-bold text-foreground">Alerting & Detection Policies</h2>
+            <p className="text-[11px] text-muted-foreground">SOC notification routing and IDS automation</p>
           </div>
         </div>
         <button
@@ -1437,13 +1378,13 @@ export default function SettingsPage() {
             void handleSavePreferences(DEFAULT_POLICIES);
           }}
           title="Restore recommended security defaults"
-          className="text-[11px] font-semibold text-muted hover:text-gray-900 inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-gray-100 transition-colors"
+          className="ds-button ds-button-quiet"
         >
-          <RotateCcw className="w-3 h-3" /> Reset
+          <RotateCcw aria-hidden="true" className="w-3 h-3" /> Reset
         </button>
       </div>
 
-      <div className="relative z-10 p-5 space-y-2.5">
+      <div className="space-y-2.5 p-4 sm:p-5">
         {[
           {
             key: "emailCritical" as const,
@@ -1473,11 +1414,11 @@ export default function SettingsPage() {
         ].map((item) => (
           <div
             key={item.key}
-            className="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-gray-200 transition-all"
+            className="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-background border border-transparent hover:border-border transition-colors"
           >
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-gray-900">{item.title}</div>
-              <div className="text-[11px] text-muted">{item.desc}</div>
+              <div className="text-xs font-semibold text-foreground">{item.title}</div>
+              <div className="text-[11px] text-muted-foreground">{item.desc}</div>
             </div>
             <ToggleSwitch
               label={item.title}
@@ -1491,209 +1432,92 @@ export default function SettingsPage() {
           type="button"
           onClick={() => handleSavePreferences()}
           disabled={savingPrefs}
-          className="mt-2 w-full bg-primary hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg transition-colors disabled:opacity-50"
+          className="ds-button ds-button-primary mt-2 w-full"
         >
           {savingPrefs ? "Saving Policies..." : "Save Alerting Policies"}
         </button>
       </div>
-    </SpotlightCard>
+    </div>
   );
 
   const architectureReferenceCard = (
-    <SpotlightCard accent="blue" className="w-full">
-      <div className="relative z-10 px-5 py-4 border-b border-gray-200 bg-gradient-to-r from-slate-50 via-white to-blue-50/30 flex items-center justify-between gap-2">
+    <div className="ds-panel min-w-0">
+      <div className="border-b border-border px-4 py-4 sm:px-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
-            <Shield className="w-4 h-4 text-blue-600" />
+          <div className="w-9 h-9 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-center shrink-0">
+            <Shield aria-hidden="true" className="w-4 h-4 text-primary" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-gray-900">Security Telemetry Architecture</h2>
-            <p className="text-[11px] text-muted">Unified verification pipeline</p>
+            <h2 className="text-sm font-bold text-foreground">Security Telemetry Architecture</h2>
+            <p className="text-[11px] text-muted-foreground">Unified verification pipeline</p>
           </div>
         </div>
-        <span className="text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+        <span className="text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-primary/5 text-primary border border-primary/20 shrink-0">
           Zero-Hallucination
         </span>
       </div>
 
-      <div className="relative z-10 p-5 space-y-3.5 bg-white">
-        <p className="text-xs text-slate-600 leading-relaxed">
+      <div className="space-y-3.5 p-4 sm:p-5">
+        <p className="text-xs text-muted-foreground leading-relaxed">
           SentinelX correlates live Random Forest IDS classifications, 8-stage DevSecOps audits, and Cloud CSPM drift checks into a verified evidence context for your AI Copilot.
         </p>
-        <div className="pt-1 flex flex-wrap items-center gap-3 text-xs border-t border-gray-100">
+        <div className="pt-1 flex flex-wrap items-center gap-3 text-xs border-t border-border">
           <Link
             href="/assistant"
-            className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-800 transition-colors pt-2"
+            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline transition-colors pt-2"
           >
-            Open AI Copilot <ExternalLink className="w-3 h-3" />
+            Open AI Copilot <ExternalLink aria-hidden="true" className="w-3 h-3" />
           </Link>
-          <span className="text-gray-300 pt-2">•</span>
+          <span aria-hidden="true" className="text-muted-foreground pt-2">•</span>
           <Link
             href="/devsecops"
-            className="inline-flex items-center gap-1 font-semibold text-emerald-600 hover:text-emerald-800 transition-colors pt-2"
+            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline transition-colors pt-2"
           >
-            Launch Audit <ExternalLink className="w-3 h-3" />
+            Launch Audit <ExternalLink aria-hidden="true" className="w-3 h-3" />
           </Link>
-          <span className="text-gray-300 pt-2">•</span>
+          <span aria-hidden="true" className="text-muted-foreground pt-2">•</span>
           <Link
             href="/monitoring"
-            className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800 transition-colors pt-2"
+            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline transition-colors pt-2"
           >
-            System Health <ExternalLink className="w-3 h-3" />
+            System Health <ExternalLink aria-hidden="true" className="w-3 h-3" />
           </Link>
         </div>
       </div>
-    </SpotlightCard>
+    </div>
   );
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-fade-in">
-      <SpotlightCard accent="blue" className="p-6">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 shadow-inner group-hover:scale-105 group-hover:rotate-45 transition-transform duration-500">
-              <Settings className="w-6 h-6 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
-                  Platform Control & Settings
-                </h1>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Control Plane Live
-                </span>
-                <span className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                  SentinelX v2.4 Enterprise
-                </span>
-              </div>
-              <p className="text-xs text-muted mt-1 leading-relaxed">
-                Manage multi-provider AI Copilot keys, cloud CSPM connectors, scoped API tokens, webhooks, and SOC policies
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-start md:self-center shrink-0">
-            <button
-              type="button"
-              onClick={handleSyncAllIntegrations}
-              disabled={syncingAll || connectedCount === 0}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 border border-gray-200 rounded-lg transition-all shadow-2xs disabled:opacity-50"
-            >
-              <Cloud className="w-3.5 h-3.5 text-blue-600" />
-              {syncingAll ? "Syncing..." : "Sync Connectors"}
-            </button>
-            <button
-              type="button"
-              onClick={loadSettings}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg transition-all shadow-2xs"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-primary" : ""}`} />
-              Refresh Status
-            </button>
-          </div>
+    <div className="mx-auto max-w-7xl min-w-0 space-y-5 pb-8">
+      <header className="flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="ds-page-heading">Platform settings</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+            Manage AI providers, cloud connectors, API keys, webhooks, and alerting policies.
+          </p>
         </div>
-      </SpotlightCard>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="animate-slide-up stagger-1 opacity-0">
-          <SpotlightCard accent="amber" hoverLift className="p-4 h-full">
-            <div className="relative z-10 flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">AI Copilot Engine</span>
-                <div className="mt-1.5 flex items-center gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${
-                      aiConfig.configured
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : "bg-amber-50 text-amber-800 border-amber-300"
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        aiConfig.configured ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
-                      }`}
-                    />
-                    {formatAiBadgeLabel(aiConfig)}
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted mt-1.5 font-mono truncate max-w-[190px]">{aiConfig.engine}</p>
-              </div>
-              <div className="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200/70 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                <Sparkles className="w-4 h-4 text-amber-600" />
-              </div>
-            </div>
-          </SpotlightCard>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleSyncAllIntegrations}
+            disabled={syncingAll || connectedCount === 0}
+            className="ds-button ds-button-secondary"
+          >
+            <Cloud aria-hidden="true" className="size-4" />
+            {syncingAll ? "Syncing..." : "Sync connectors"}
+          </button>
+          <button
+            type="button"
+            onClick={loadSettings}
+            className="ds-button ds-button-quiet"
+          >
+            <RefreshCw aria-hidden="true" className={`size-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh status
+          </button>
         </div>
+      </header>
 
-        <div className="animate-slide-up stagger-2 opacity-0">
-          <SpotlightCard accent="blue" hoverLift className="p-4 h-full">
-            <div className="relative z-10 flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Cloud & CI Connectors</span>
-                <div className="mt-1.5 text-lg font-bold text-gray-900">
-                  {connectedCount}{" "}
-                  <span className="text-xs font-normal text-muted">/ {integrations.length || 5} Connected</span>
-                </div>
-                <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-blue-500 to-emerald-500 rounded-full transition-all duration-500"
-                    style={{ width: `${connectorPct}%` }}
-                  />
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200/70 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                <Cloud className="w-4 h-4 text-blue-600" />
-              </div>
-            </div>
-          </SpotlightCard>
-        </div>
-
-        <div className="animate-slide-up stagger-3 opacity-0">
-          <SpotlightCard accent="indigo" hoverLift className="p-4 h-full">
-            <div className="relative z-10 flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">ML Intrusion Engine</span>
-                <div className="mt-1.5 text-sm font-bold text-gray-900 flex items-center gap-1.5 flex-wrap">
-                  {mlEngine.name} v{mlEngine.version}
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-                    {mlEngine.accuracy}% ACC
-                  </span>
-                </div>
-                <Link
-                  href="/threats"
-                  className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 mt-1.5"
-                >
-                  Inspect Model Telemetry <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-              <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200/70 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                <Cpu className="w-4 h-4 text-indigo-600" />
-              </div>
-            </div>
-          </SpotlightCard>
-        </div>
-
-        <div className="animate-slide-up stagger-4 opacity-0">
-          <SpotlightCard accent="emerald" hoverLift className="p-4 h-full">
-            <div className="relative z-10 flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Authenticated Operator</span>
-                <div className="mt-1.5 text-sm font-bold text-gray-900 truncate max-w-[180px]">{userProfile.name}</div>
-                <p className="text-[11px] text-muted mt-1 truncate max-w-[180px] font-mono">
-                  {userProfile.email} • {userProfile.active_sessions}{" "}
-                  {userProfile.active_sessions === 1 ? "session" : "sessions"}
-                </p>
-              </div>
-              <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200/70 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                <Shield className="w-4 h-4 text-emerald-600" />
-              </div>
-            </div>
-          </SpotlightCard>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-1.5 overflow-x-auto bg-white border border-gray-200 rounded-2xl p-1.5 shadow-xs">
+      <nav aria-label="Settings sections" className="ds-panel flex flex-wrap gap-1.5 p-2">
         {[
           { id: "overview" as const, label: "All Settings", icon: Settings, badge: null },
           {
@@ -1728,18 +1552,19 @@ export default function SettingsPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 ${
+              aria-pressed={isActive}
+              className={`flex items-center gap-2 min-h-9 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors ${
                 isActive
-                  ? "bg-primary text-white shadow-xs"
-                  : "text-gray-600 hover:text-gray-900 hover:bg-gray-100/80"
+                  ? "bg-primary text-on-primary"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon aria-hidden="true" className="w-3.5 h-3.5" />
               <span>{tab.label}</span>
               {tab.badge && (
                 <span
                   className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                    isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
+                    isActive ? "bg-on-primary text-primary" : "bg-muted text-foreground"
                   }`}
                 >
                   {tab.badge}
@@ -1748,11 +1573,101 @@ export default function SettingsPage() {
             </button>
           );
         })}
+      </nav>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="ds-panel min-w-0 p-4 h-full">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">AI Copilot Engine</span>
+              <div className="mt-1.5 flex items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${
+                    aiConfig.configured
+                      ? "bg-success/10 text-success-foreground border-success/25"
+                      : "bg-warning/10 text-warning-foreground border-warning/25"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      aiConfig.configured ? "bg-success" : "bg-warning"
+                    }`}
+                  />
+                  {formatAiBadgeLabel(aiConfig)}
+                </span>
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1.5 font-mono truncate max-w-full">{aiConfig.engine}</p>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-warning/10 border border-warning/25 flex items-center justify-center shrink-0">
+              <Sparkles aria-hidden="true" className="w-4 h-4 text-warning-foreground" />
+            </div>
+          </div>
+        </div>
+
+        <div className="ds-panel min-w-0 p-4 h-full">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Cloud & CI Connectors</span>
+              <div className="mt-1.5 text-lg font-bold tabular-nums text-foreground">
+                {connectedCount}{" "}
+                <span className="text-xs font-normal text-muted-foreground">/ {integrations.length || 5} Connected</span>
+              </div>
+              <div className="mt-2 h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-200"
+                  style={{ width: `${connectorPct}%` }}
+                />
+              </div>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-primary/5 border border-primary/20 flex items-center justify-center shrink-0">
+              <Cloud aria-hidden="true" className="w-4 h-4 text-primary" />
+            </div>
+          </div>
+        </div>
+
+        <div className="ds-panel min-w-0 p-4 h-full">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">ML Intrusion Engine</span>
+              <div className="mt-1.5 text-sm font-bold text-foreground flex items-center gap-1.5 flex-wrap">
+                {mlEngine.name} v{mlEngine.version}
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-success/10 text-success-foreground border border-success/25 font-semibold">
+                  {mlEngine.accuracy}% ACC
+                </span>
+              </div>
+              <Link
+                href="/threats"
+                className="text-[11px] font-semibold text-primary hover:underline inline-flex items-center gap-1 mt-1.5"
+              >
+                Inspect Model Telemetry <ArrowRight aria-hidden="true" className="w-3 h-3" />
+              </Link>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-primary/5 border border-primary/20 flex items-center justify-center shrink-0">
+              <Cpu aria-hidden="true" className="w-4 h-4 text-primary" />
+            </div>
+          </div>
+        </div>
+
+        <div className="ds-panel min-w-0 p-4 h-full">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Authenticated Operator</span>
+              <div className="mt-1.5 text-sm font-bold text-foreground truncate max-w-full">{userProfile.name}</div>
+              <p className="text-[11px] text-muted-foreground mt-1 truncate max-w-full font-mono">
+                {userProfile.email} • {userProfile.active_sessions}{" "}
+                {userProfile.active_sessions === 1 ? "session" : "sessions"}
+              </p>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-success/10 border border-success/25 flex items-center justify-center shrink-0">
+              <Shield aria-hidden="true" className="w-4 h-4 text-success-foreground" />
+            </div>
+          </div>
+        </div>
       </div>
 
       {activeTab === "overview" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <div className="lg:col-span-2 space-y-6">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+          <div className="xl:col-span-2 space-y-6">
             {aiCopilotCard}
             {integrationsCard}
             {apiWebhooksCard}
@@ -1766,8 +1681,8 @@ export default function SettingsPage() {
       )}
 
       {activeTab === "ai" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <div className="lg:col-span-2 space-y-6">{aiCopilotCard}</div>
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+          <div className="xl:col-span-2 space-y-6">{aiCopilotCard}</div>
           <div className="space-y-6">
             {aiPreferencesSideCard}
             {architectureReferenceCard}
@@ -1778,8 +1693,8 @@ export default function SettingsPage() {
       {activeTab === "integrations" && <div className="space-y-6">{integrationsCard}</div>}
 
       {activeTab === "api" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <div className="lg:col-span-2 space-y-6">{apiWebhooksCard}</div>
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+          <div className="xl:col-span-2 space-y-6">{apiWebhooksCard}</div>
           <div className="space-y-6">{webhookSnippetsCard}</div>
         </div>
       )}
@@ -1798,28 +1713,28 @@ export default function SettingsPage() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 max-w-md flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs font-medium shadow-lg animate-slide-in-right ${
+          className={`fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:max-w-md flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs font-medium shadow-lg animate-slide-in-right ${
             toast.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              ? "bg-success/10 border-success/25 text-success-foreground"
               : toast.type === "error"
-              ? "bg-rose-50 border-rose-200 text-rose-900"
-              : "bg-blue-50 border-blue-200 text-blue-900"
+              ? "bg-destructive/5 border-destructive/25 text-critical-foreground"
+              : "bg-primary/5 border-primary/20 text-info-foreground"
           }`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             {toast.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 aria-hidden="true" className="w-4 h-4 text-success-foreground shrink-0" />
             ) : toast.type === "error" ? (
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <AlertCircle aria-hidden="true" className="w-4 h-4 text-destructive shrink-0" />
             ) : (
-              <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
+              <Sparkles aria-hidden="true" className="w-4 h-4 text-primary shrink-0" />
             )}
-            <span>{toast.message}</span>
+            <span className="wrap-anywhere">{toast.message}</span>
           </div>
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="text-[11px] font-semibold underline opacity-80 hover:opacity-100 shrink-0"
+            className="shrink-0 rounded px-1 py-1 text-xs font-semibold underline underline-offset-2"
           >
             Dismiss
           </button>

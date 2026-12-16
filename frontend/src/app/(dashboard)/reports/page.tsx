@@ -4,7 +4,7 @@ import { API_URL, apiFetch as fetch, getCachedData, setCachedData } from "@/lib/
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowUpRight, Clock, Download, FileText, Loader2, Search, X } from "lucide-react";
 import Link from "next/link";
-import { HoverCard, type HoverAccent } from "@/components/ui/HoverCard";
+import { HoverCard } from "@/components/ui/HoverCard";
 
 interface Report {
   id: string;
@@ -12,8 +12,6 @@ interface Report {
   date: string;
   type: string;
 }
-
-const CARD_ACCENTS: HoverAccent[] = ["blue", "indigo", "cyan", "emerald", "violet", "amber"];
 
 export default function ReportsPage() {
   const cachedReports = getCachedData<{ reports?: Report[] }>("/api/reports")?.reports ?? null;
@@ -66,155 +64,139 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5 pb-12">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-7xl mx-auto space-y-panel pb-12">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-primary shrink-0">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
             <FileText className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">Security Reports</h1>
-              {!loading && (
-                <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 border border-border text-slate-700 tabular-nums">
-                  {reports.length} archived
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-muted mt-0.5">
-              Download executive Markdown audit reports generated from DevSecOps assessments
+            <h1 className="ds-page-heading">Security Reports</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Download Markdown reports from completed DevSecOps audits.
             </p>
           </div>
         </div>
 
         <Link
           href="/devsecops"
-          className="inline-flex items-center justify-center gap-1.5 bg-primary hover:bg-blue-700 text-white px-4 py-2 rounded-md font-semibold transition-colors text-xs shadow-xs shrink-0 self-start sm:self-auto"
+          className="ds-button ds-button-primary shrink-0 self-start"
         >
           <span>Start an audit</span>
           <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
         </Link>
-      </div>
-
-      {reports.length > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search
-              className="pointer-events-none w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label="Search reports"
-              placeholder="Filter reports by name, type, or ID..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-8 py-1.5 text-xs bg-white border border-border rounded-md text-foreground placeholder:text-slate-400 focus:outline-none focus:border-primary transition-colors"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-          <span className="text-xs text-muted tabular-nums">
-            Showing {filteredReports.length} of {reports.length} reports
-          </span>
-        </div>
-      )}
+      </header>
 
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800"
+          className="flex items-center gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-xs text-critical-foreground"
         >
           <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" role="status" aria-label="Loading reports">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-44 rounded-lg bg-white border border-border animate-pulse" />
-          ))}
-        </div>
-      ) : !error && reports.length === 0 ? (
-        <HoverCard accent="blue" className="border-dashed bg-white px-6 py-12 text-center">
-          <div className="space-y-2.5 max-w-md mx-auto">
-            <FileText className="w-6 h-6 text-slate-400 mx-auto" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-foreground">No saved audit reports yet</h2>
-            <p className="text-xs text-muted leading-relaxed">
-              Run an assessment in the DevSecOps AI Audit workspace to generate downloadable Markdown compliance reports.
-            </p>
-            <Link
-              href="/devsecops"
-              className="inline-flex items-center gap-1.5 mt-2 px-3.5 py-2 rounded-md bg-primary text-white text-xs font-semibold hover:bg-blue-700 transition-colors"
-            >
-              Open DevSecOps Audit <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
+      <HoverCard ariaLabelledBy="report-archive-heading">
+        <div className="flex flex-col justify-between gap-3 border-b border-border p-3 sm:flex-row sm:items-center sm:p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="report-archive-heading" className="text-sm font-semibold">Report archive</h2>
+            {!loading && reports.length > 0 && (
+              <span role="status" className="rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+                {filteredReports.length} of {reports.length}
+              </span>
+            )}
           </div>
-        </HoverCard>
-      ) : filteredReports.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-white px-6 py-10 text-center space-y-2">
-          <p className="text-sm font-semibold text-foreground">No reports match your search</p>
-          <button
-            type="button"
-            onClick={() => setSearchQuery("")}
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            Clear search
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredReports.map((report, index) => {
-            const isDownloading = downloadingId === report.id;
-            return (
-              <HoverCard
-                key={report.id}
-                accent={CARD_ACCENTS[index % CARD_ACCENTS.length]}
-                className="p-5 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex justify-between items-start gap-2 mb-4">
-                    <div className="w-9 h-9 bg-blue-50 border border-blue-200/80 text-primary rounded-lg flex items-center justify-center shrink-0">
-                      <FileText className="w-4 h-4" aria-hidden="true" />
-                    </div>
-                    <span className="text-[11px] font-semibold bg-slate-100 border border-border text-slate-700 px-2 py-0.5 rounded whitespace-nowrap">
-                      {report.type}
-                    </span>
-                  </div>
-                  <h2 className="font-semibold text-sm text-foreground break-words mb-1.5">{report.name}</h2>
-                  <p className="text-xs text-muted flex items-center gap-1.5 font-mono tabular-nums mb-5">
-                    <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{new Date(report.date).toLocaleString()}</span>
-                  </p>
-                </div>
-
+          {reports.length > 0 && (
+            <div className="relative w-full min-w-0 sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search reports"
+                placeholder="Search report name, type or ID"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="ds-input w-full pl-9 pr-10 [&::-webkit-search-cancel-button]:hidden"
+              />
+              {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => void downloadReport(report)}
-                  disabled={isDownloading}
-                  className="w-full border border-border bg-white text-foreground hover:bg-slate-50 hover:border-blue-300 font-medium text-xs px-4 py-2 rounded-md flex justify-center items-center gap-2 transition-colors disabled:opacity-50"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute inset-y-1 right-1 grid w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
-                  {isDownloading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" aria-hidden="true" />
-                  ) : (
-                    <Download className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
-                  )}
-                  <span>{isDownloading ? "Downloading..." : "Download Markdown"}</span>
+                  <X className="size-4" aria-hidden="true" />
                 </button>
-              </HoverCard>
-            );
-          })}
+              )}
+            </div>
+          )}
         </div>
-      )}
+
+        {loading ? (
+          <div role="status" aria-label="Loading reports" className="divide-y divide-border">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="space-y-2 p-4 motion-safe:animate-pulse" aria-hidden="true">
+                <div className="h-3 w-2/5 rounded bg-muted" />
+                <div className="h-3 w-1/4 rounded bg-muted" />
+              </div>
+            ))}
+          </div>
+        ) : filteredReports.length === 0 ? (
+          <div className="space-y-2 p-8 text-center">
+            <FileText className="mx-auto size-6 text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm font-semibold">
+              {reports.length > 0 ? "No reports match your search" : error ? "Report archive unavailable" : "No saved audit reports yet"}
+            </p>
+            {reports.length > 0 && (
+              <button type="button" onClick={() => setSearchQuery("")} className="ds-button ds-button-quiet">
+                Clear search
+              </button>
+            )}
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {filteredReports.map((report) => {
+              const isDownloading = downloadingId === report.id;
+              return (
+                <li key={report.id} className="flex flex-col gap-3 p-3 transition-colors hover:bg-background sm:flex-row sm:items-center sm:justify-between sm:p-4">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+                      <FileText className="size-4" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">{report.name}</h3>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span className="rounded border border-border bg-muted px-2 py-0.5 font-medium [overflow-wrap:anywhere]">
+                          {report.type}
+                        </span>
+                        <time className="inline-flex items-center gap-1.5 font-mono tabular-nums" dateTime={report.date}>
+                          <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+                          {new Date(report.date).toLocaleString()}
+                        </time>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void downloadReport(report)}
+                    aria-label={isDownloading ? `Downloading ${report.name}` : `Download Markdown: ${report.name}`}
+                    disabled={downloadingId !== null}
+                    className="ds-button ds-button-secondary shrink-0 self-start sm:self-auto"
+                  >
+                    {isDownloading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" aria-hidden="true" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
+                    )}
+                    <span>{isDownloading ? "Downloading..." : "Download Markdown"}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </HoverCard>
     </div>
   );
 }

@@ -29,8 +29,8 @@ const severityStyles: Record<string, string> = {
   CRITICAL: "border-red-200 bg-red-50 text-red-700",
   HIGH: "border-amber-200 bg-amber-50 text-amber-800",
   MEDIUM: "border-blue-200 bg-blue-50 text-blue-700",
-  LOW: "border-slate-200 bg-slate-100 text-slate-700",
-  INFO: "border-slate-200 bg-slate-50 text-slate-600",
+  LOW: "border-slate-200 bg-slate-100 text-foreground",
+  INFO: "border-slate-200 bg-background text-muted-foreground",
 };
 
 function formatTime(value: string) {
@@ -55,12 +55,6 @@ export function filterAuditFindings(findings: AuditFinding[], search: string, st
 }
 
 const PAGE_SIZE = 6;
-
-function handleSpotlightMove(e: React.MouseEvent<HTMLElement>) {
-  const rect = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
-  e.currentTarget.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
-}
 
 export function AuditObservations({
   findings,
@@ -125,42 +119,31 @@ export function AuditObservations({
   }
 
   return (
-    <div
-      onMouseMove={handleSpotlightMove}
-      className="relative overflow-hidden group rounded-lg border border-border hover:border-blue-400/80 bg-white shadow-xs hover:shadow-lg hover:shadow-blue-500/10 transition-all duration-300 ease-out"
-    >
-      <div
-        className="pointer-events-none absolute -inset-px rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        style={{
-          background:
-            "radial-gradient(380px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.08), transparent 80%)",
-        }}
-      />
-      <div className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-blue-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center z-20" />
-      <details open={defaultOpen || undefined} className="relative z-10 group/obs">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-slate-50/50 transition-colors marker:content-none [&::-webkit-details-marker]:hidden">
+    <div className="ds-panel">
+      <details open={defaultOpen || undefined} className="group/obs">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-muted transition-colors focus-visible:-outline-offset-2 marker:content-none [&::-webkit-details-marker]:hidden">
         <div className="flex items-center gap-3 min-w-0">
-          <ClipboardList className="h-4 w-4 shrink-0 text-slate-600" />
+          <ClipboardList className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0">
-            <span className="block text-sm font-semibold text-slate-900">Recorded audit observations</span>
-            <span className="mt-0.5 block text-xs text-slate-500">
+            <span className="block text-sm font-semibold text-foreground">Recorded audit observations</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
               Review recorded evidence and track remediation across runs
             </span>
           </div>
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
           {!loading && !(loadError && findings.length === 0) && (
-            <span className="rounded-md border border-border bg-slate-50 px-2 py-0.5 text-xs font-mono font-medium text-slate-600 tabular-nums">
+            <span className="rounded-md border border-border bg-background px-2 py-0.5 text-xs font-mono font-medium text-muted-foreground tabular-nums">
               {findings.length} recorded
             </span>
           )}
-          <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open/obs:rotate-180" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/obs:rotate-180" />
         </div>
       </summary>
 
-      <div className="space-y-4 border-t border-border p-5">
+      <div className="space-y-panel border-t border-border p-panel">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-xl text-xs leading-relaxed text-slate-500">
+          <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
             Showing up to 100 recent observations. SiteLens records broken links as informational evidence. Input-test
             signals require manual validation.
           </p>
@@ -168,7 +151,7 @@ export function AuditObservations({
             type="button"
             onClick={() => void refreshFindings()}
             disabled={loading || refreshing}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="ds-button ds-button-quiet"
           >
             <RefreshCw aria-hidden="true" className={`h-3.5 w-3.5${refreshing ? " animate-spin" : ""}`} />
             {refreshing ? "Refreshing…" : "Refresh observations"}
@@ -210,31 +193,16 @@ export function AuditObservations({
           </div>
         )}
 
-        <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border bg-slate-50/50 overflow-hidden">
+        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border bg-border">
           {[
-            { label: "Recorded", value: findings.length, color: "text-slate-900", glow: "rgba(37, 99, 235, 0.10)", bar: "via-blue-500" },
-            { label: "Open", value: openCount, color: "text-amber-700", glow: "rgba(245, 158, 11, 0.12)", bar: "via-amber-500" },
-            { label: "Resolved", value: resolvedCount, color: "text-emerald-700", glow: "rgba(16, 185, 129, 0.11)", bar: "via-emerald-500" },
+            { label: "Recorded", value: findings.length, color: "text-foreground" },
+            { label: "Open", value: openCount, color: "text-amber-700" },
+            { label: "Resolved", value: resolvedCount, color: "text-emerald-700" },
           ].map((item) => (
-            <div
-              key={item.label}
-              onMouseMove={handleSpotlightMove}
-              className="relative overflow-hidden group/tile px-4 py-3"
-            >
-              <div
-                className="pointer-events-none absolute -inset-px opacity-0 group-hover/tile:opacity-100 transition-opacity duration-300"
-                style={{
-                  background: `radial-gradient(180px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), ${item.glow}, transparent 80%)`,
-                }}
-              />
-              <div
-                className={`pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent ${item.bar} to-transparent scale-x-0 group-hover/tile:scale-x-100 transition-transform duration-300 origin-center`}
-              />
-              <div className="relative z-10">
-                <div className="text-[11px] font-medium text-slate-500">{item.label}</div>
-                <div className={`mt-1 text-lg font-semibold font-mono tabular-nums ${item.color}`}>
-                  {loading || (loadError && findings.length === 0) ? "—" : item.value}
-                </div>
+            <div key={item.label} className="min-w-0 bg-background px-2 py-3 sm:px-panel">
+              <div className="text-xs font-medium text-muted-foreground">{item.label}</div>
+              <div className={`mt-1 font-mono text-lg font-semibold tabular-nums ${item.color}`}>
+                {loading || (loadError && findings.length === 0) ? "—" : item.value}
               </div>
             </div>
           ))}
@@ -243,7 +211,7 @@ export function AuditObservations({
         <div className="flex flex-col gap-2 sm:flex-row">
           <label className="relative flex-1">
             <span className="sr-only">Search observations</span>
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="search"
               value={search}
@@ -252,7 +220,7 @@ export function AuditObservations({
                 setPage(1);
               }}
               placeholder="Search findings, targets or evidence"
-              className="w-full rounded-md border border-border bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 outline-none focus:border-blue-500 transition-colors"
+              className="ds-input w-full pl-8"
             />
           </label>
           <label>
@@ -263,7 +231,7 @@ export function AuditObservations({
                 setStatus(event.target.value);
                 setPage(1);
               }}
-              className="w-full rounded-md border border-border bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-blue-500 transition-colors"
+              className="ds-input w-full"
             >
               <option value="All">All statuses</option>
               <option value="Open">Open</option>
@@ -278,7 +246,7 @@ export function AuditObservations({
                 setSeverity(event.target.value);
                 setPage(1);
               }}
-              className="w-full rounded-md border border-border bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-blue-500 transition-colors"
+              className="ds-input w-full"
             >
               <option value="All">All severities</option>
               <option value="CRITICAL">Critical</option>
@@ -291,17 +259,17 @@ export function AuditObservations({
         </div>
 
         {loading ? (
-          <p className="py-6 text-center text-xs text-slate-500">Loading observations...</p>
+          <p className="py-6 text-center text-xs text-muted-foreground">Loading observations...</p>
         ) : loadError && findings.length === 0 ? null : findings.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border bg-slate-50/50 px-4 py-8 text-center">
-            <ShieldCheck className="mx-auto h-5 w-5 text-slate-400" />
-            <p className="mt-2 text-xs font-semibold text-slate-800">No observations recorded yet</p>
-            <p className="mt-1 text-xs text-slate-500">Findings from assessments and broken links found by SiteLens appear here.</p>
+          <div className="rounded-md border border-dashed border-border bg-background px-4 py-8 text-center">
+            <ShieldCheck className="mx-auto h-5 w-5 text-muted-foreground" />
+            <p className="mt-2 text-xs font-semibold text-foreground">No observations recorded yet</p>
+            <p className="mt-1 text-xs text-muted-foreground">Findings from assessments and broken links found by SiteLens appear here.</p>
             {onOpenSiteLens && (
               <button
                 type="button"
                 onClick={onOpenSiteLens}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-white px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                className="ds-button ds-button-secondary mt-3"
               >
                 <Globe aria-hidden="true" className="h-3.5 w-3.5" />
                 Open SiteLens
@@ -310,7 +278,7 @@ export function AuditObservations({
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-md border border-dashed border-border px-4 py-8 text-center">
-            <p className="text-xs font-semibold text-slate-800">No observations match your filters</p>
+            <p className="text-xs font-semibold text-foreground">No observations match your filters</p>
             <button
               type="button"
               onClick={() => {
@@ -326,7 +294,7 @@ export function AuditObservations({
         ) : (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Showing {visibleFindings.length} of {filtered.length} matching observations ({findings.length} recorded)
               </p>
               {totalPages > 1 && (
@@ -335,18 +303,18 @@ export function AuditObservations({
                     type="button"
                     disabled={currentPage <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    className="ds-button ds-button-quiet min-h-8 px-2.5 py-1 text-xs"
                   >
                     Previous
                   </button>
-                  <span className="px-2 font-mono text-[11px] text-slate-600 tabular-nums">
+                  <span className="px-2 font-mono text-[11px] text-muted-foreground tabular-nums">
                     {currentPage} / {totalPages}
                   </span>
                   <button
                     type="button"
                     disabled={currentPage >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    className="ds-button ds-button-quiet min-h-8 px-2.5 py-1 text-xs"
                   >
                     Next
                   </button>
@@ -359,14 +327,14 @@ export function AuditObservations({
               return (
                 <article
                   key={finding.id}
-                  className="overflow-hidden rounded-md border border-border hover:border-blue-300/90 bg-white hover:shadow-md hover:shadow-blue-500/10 hover:-translate-y-0.5 transition-all duration-200"
+                  className="ds-panel overflow-hidden focus-within:border-primary/40 transition-colors"
                 >
                   <div className="p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <h3 className="break-words text-sm font-semibold leading-5 text-slate-900">{finding.title}</h3>
-                        <div className="mt-1.5 flex items-center gap-1.5 text-xs font-mono text-slate-500">
-                          <Globe className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <h3 className="break-words text-sm font-semibold leading-5 text-foreground">{finding.title}</h3>
+                        <div className="mt-1.5 flex items-center gap-1.5 text-xs font-mono text-muted-foreground">
+                          <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                           <span className="break-all">{finding.target}</span>
                         </div>
                       </div>
@@ -374,7 +342,7 @@ export function AuditObservations({
                         <span
                           className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                             severityStyles[severityKey] ||
-                            "border-slate-200 bg-slate-50 text-slate-700"
+                            "border-slate-200 bg-background text-foreground"
                           }`}
                         >
                           {severityKey === "INFO" ? "Informational" : finding.severity}
@@ -391,23 +359,23 @@ export function AuditObservations({
                         </span>
                       </div>
                     </div>
-                    <p className="mt-2.5 line-clamp-2 break-words text-xs leading-relaxed text-slate-600">
+                    <p className="mt-2.5 line-clamp-2 break-words text-xs leading-relaxed text-muted-foreground">
                       {finding.evidence || "No evidence provided."}
                     </p>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-slate-500">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-muted-foreground">
                       <span>{formatTime(finding.time)}</span>
                       {finding.run_id && <span className="break-all">Run: {finding.run_id}</span>}
                     </div>
                   </div>
-                  <details className="group/observation border-t border-border bg-slate-50/50">
+                  <details className="group/observation border-t border-border bg-background">
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs font-medium text-blue-600 hover:text-blue-700 marker:content-none [&::-webkit-details-marker]:hidden">
                       View evidence and recommendation
                       <ChevronDown className="h-3.5 w-3.5 transition-transform group-open/observation:rotate-180" />
                     </summary>
                     <div className="space-y-3 px-4 pb-4">
                       <div className="rounded-md border border-border bg-white p-3">
-                        <h4 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Evidence</h4>
-                        <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-700">
+                        <h4 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Evidence</h4>
+                        <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground">
                           {finding.evidence || "No evidence provided."}
                         </p>
                       </div>
@@ -415,7 +383,7 @@ export function AuditObservations({
                         <h4 className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">
                           Recommended action
                         </h4>
-                        <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-700">
+                        <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-foreground">
                           {finding.recommendation || "No recommendation provided."}
                         </p>
                       </div>
@@ -430,7 +398,7 @@ export function AuditObservations({
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             {resolving === finding.id ? "Marking resolved..." : "Mark resolved for this target"}
                           </button>
-                          <p className="text-[11px] leading-relaxed text-slate-500">
+                          <p className="text-[11px] leading-relaxed text-muted-foreground">
                             This resolves observations with the same title and target across all runs.
                           </p>
                         </div>

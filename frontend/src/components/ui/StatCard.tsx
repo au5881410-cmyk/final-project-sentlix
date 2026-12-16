@@ -11,11 +11,11 @@ interface StatCardProps {
 
 export function StatCard({ title, value, subtitle, icon, trend, trendValue }: StatCardProps) {
   return (
-    <div className="bg-surface border border-border rounded-lg p-5 shadow-xs flex flex-col justify-between hover:border-blue-300 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
-      <div className="flex justify-between items-start gap-2 mb-3">
-        <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">{title}</h3>
+    <div className="ds-panel flex flex-col justify-between p-panel">
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <h3 className="text-xs font-bold text-muted-foreground">{title}</h3>
         {icon && (
-          <div aria-hidden="true" className="text-slate-500 w-5 h-5 shrink-0">
+          <div aria-hidden="true" className="size-5 shrink-0 text-muted-foreground">
             {icon}
           </div>
         )}
@@ -28,13 +28,13 @@ export function StatCard({ title, value, subtitle, icon, trend, trendValue }: St
               <span
                 className={cn(
                   "font-semibold tabular-nums",
-                  trend === "up" ? "text-red-700" : trend === "down" ? "text-emerald-700" : "text-muted"
+                  trend === "up" ? "text-critical-foreground" : trend === "down" ? "text-success-foreground" : "text-muted-foreground"
                 )}
               >
                 {trend === "up" ? "↑" : trend === "down" ? "↓" : "−"} {trendValue}
               </span>
             )}
-            {subtitle && <span className="text-muted">{subtitle}</span>}
+            {subtitle && <span className="text-muted-foreground">{subtitle}</span>}
           </div>
         )}
       </div>

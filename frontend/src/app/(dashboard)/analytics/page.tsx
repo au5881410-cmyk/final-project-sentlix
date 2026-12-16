@@ -65,10 +65,10 @@ interface AnalyticsData {
 }
 
 const COLORS: Record<string, string> = {
-  Critical: "#ef4444",
-  High: "#f97316",
-  Medium: "#eab308",
-  Low: "#3b82f6",
+  Critical: "var(--color-destructive)",
+  High: "var(--color-warning)",
+  Medium: "var(--color-primary)",
+  Low: "var(--color-muted-foreground)",
 };
 
 export default function AnalyticsPage() {
@@ -82,14 +82,6 @@ export default function AnalyticsPage() {
   const [observationSearch, setObservationSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
-
-  const handleCardMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    e.currentTarget.style.setProperty("--mouse-x", `${x}px`);
-    e.currentTarget.style.setProperty("--mouse-y", `${y}px`);
-  };
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard?.writeText(text);
@@ -192,13 +184,13 @@ export default function AnalyticsPage() {
   if (error) {
     return (
       <div className="p-12 text-center" role="alert">
-        <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-3">
+        <div className="w-12 h-12 rounded-full bg-red-50 text-critical-foreground flex items-center justify-center mx-auto mb-3">
           <AlertTriangle className="w-6 h-6" />
         </div>
         <p className="text-sm font-semibold text-foreground">Could not load analytics telemetry.</p>
-        <p className="text-xs text-muted mt-1">Please verify backend service status and retry.</p>
+        <p className="text-xs text-muted-foreground mt-1">Please verify backend service status and retry.</p>
         <button
-          className="mt-4 px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-blue-700 transition-all shadow-xs"
+          className="ds-button ds-button-secondary mt-4"
           onClick={() => void fetchAnalytics()}
         >
           Retry Connection
@@ -209,10 +201,10 @@ export default function AnalyticsPage() {
 
   if (loading || !data) {
     return (
-      <div className="p-16 text-center text-muted flex flex-col items-center justify-center gap-3">
+      <div className="p-16 text-center text-muted-foreground flex flex-col items-center justify-center gap-3">
         <RefreshCw className="w-8 h-8 text-primary animate-spin" />
         <p className="font-semibold text-sm text-foreground">Synthesizing Security Analytics...</p>
-        <p className="text-xs text-muted max-w-sm">
+        <p className="text-xs text-muted-foreground max-w-sm">
           Aggregating 30-day threat distributions and DevSecOps audit evidence.
         </p>
       </div>
@@ -220,226 +212,167 @@ export default function AnalyticsPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-fade-in">
-      <div
-        onMouseMove={handleCardMouseMove}
-        className="relative overflow-hidden group flex flex-col lg:flex-row justify-between lg:items-center gap-4 bg-surface p-6 rounded-2xl border border-border hover:border-blue-400/60 shadow-xs hover:shadow-lg hover:shadow-blue-500/5 hover:-translate-y-0.5 transition-all duration-300 ease-out"
+    <div className="min-w-0 max-w-[1440px] mx-auto space-y-6 pb-12">
+      <header
+        className="flex min-w-0 flex-col justify-between gap-4 border-b border-border pb-4 xl:flex-row xl:items-end"
       >
-        <div
-          className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-          style={{
-            background:
-              "radial-gradient(350px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.07), transparent 80%)",
-          }}
-        />
-        <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-blue-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-        <div className="flex items-start sm:items-center gap-3.5 relative z-10 min-w-0">
-          <div className="p-3 bg-blue-50 border border-blue-200/80 rounded-xl text-primary shrink-0 shadow-inner group-hover:scale-105 group-hover:-rotate-3 transition-transform duration-300">
+        <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+          <div className="p-3 bg-blue-50 border border-blue-200/80 rounded-xl text-primary shrink-0">
             <BarChart2 className="w-6 h-6" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground truncate">
+              <h1 className="ds-page-heading">
                 Security Analytics & Threat Intelligence
               </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-blue-50 text-blue-700 border-blue-200 whitespace-nowrap shadow-2xs">
-                <Activity className="w-3 h-3 text-primary animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-blue-50 text-blue-700 border-blue-200 whitespace-nowrap">
+                <Activity className="w-3 h-3 text-primary" />
                 30-Day Velocity Horizon
               </span>
             </div>
-            <p className="text-xs text-muted mt-1 leading-relaxed">
+            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
               Historical attack vectors, multi-severity incident timelines, and synthesized DevSecOps audit discoveries.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0 relative z-10">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             onClick={handleManualRefresh}
             disabled={isRefreshing}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-border bg-white hover:bg-gray-50 text-foreground rounded-lg transition-all shadow-xs disabled:opacity-50 whitespace-nowrap hover:shadow-sm"
+            className="ds-button ds-button-secondary"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-primary" : "text-muted"}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-primary" : "text-muted-foreground"}`} />
             <span>{isRefreshing ? "Refreshing..." : "Sync Analytics"}</span>
           </button>
 
           <Link
             href="/assistant?q=Provide executive analysis of the 30-day threat trend and prioritize our open audit observations."
-            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-primary hover:bg-blue-700 text-white rounded-lg transition-all shadow-xs whitespace-nowrap hover:shadow-md hover:scale-[1.02]"
+            className="ds-button ds-button-primary"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Ask Copilot</span>
           </Link>
         </div>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-blue-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-blue-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-blue-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-          <div className="flex items-center justify-between mb-3 relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Threat Events</span>
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover:bg-primary group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300 ease-out">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Threat Events</span>
+            <div className="p-2 bg-blue-50 text-primary rounded-lg">
               <Shield className="w-4 h-4" />
             </div>
           </div>
-          <div className="relative z-10">
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold font-mono text-foreground transition-transform duration-300 group-hover:translate-x-0.5">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono text-foreground">
                 {totalThreatEvents}
               </span>
-              <span className="text-xs font-mono text-muted">30-day recorded</span>
+              <span className="text-xs font-mono text-muted-foreground">30-day recorded</span>
             </div>
-            <div className="mt-2 text-xs text-muted flex items-center justify-between">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
               <span>{criticalThreats + highThreats} Critical/High</span>
               <span>•</span>
-              <span className="text-blue-600 font-medium">IDS Classified</span>
+              <span className="text-primary font-medium">IDS Classified</span>
             </div>
           </div>
         </div>
 
         <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-red-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-red-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(220, 38, 38, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-red-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-          <div className="flex items-center justify-between mb-3 relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Critical Incidents</span>
-            <div className="p-2 bg-red-50 text-red-600 rounded-lg group-hover:bg-red-600 group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300 ease-out">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Critical Incidents</span>
+            <div className="p-2 bg-red-50 text-critical-foreground rounded-lg">
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
-          <div className="relative z-10">
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold font-mono text-red-600 transition-transform duration-300 group-hover:translate-x-0.5">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono text-critical-foreground">
                 {criticalThreats}
               </span>
-              <span className="text-xs font-mono font-semibold text-amber-600">
+              <span className="text-xs font-mono font-semibold text-warning-foreground">
                 +{highThreats} High
               </span>
             </div>
-            <div className="mt-2 text-xs text-muted">
+            <div className="mt-2 text-xs text-muted-foreground">
               Immediate containment candidates
             </div>
           </div>
         </div>
 
         <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-amber-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-amber-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(217, 119, 6, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-amber-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-          <div className="flex items-center justify-between mb-3 relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Open Observations</span>
-            <div className="p-2 bg-amber-50 text-amber-600 rounded-lg group-hover:bg-amber-600 group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300 ease-out">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Open Observations</span>
+            <div className="p-2 bg-amber-50 text-warning-foreground rounded-lg">
               <CircleDot className="w-4 h-4" />
             </div>
           </div>
-          <div className="relative z-10">
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold font-mono text-amber-600 transition-transform duration-300 group-hover:translate-x-0.5">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono text-warning-foreground">
                 {data.audit_summary.open}
               </span>
-              <span className="text-xs font-mono text-muted">of {data.audit_summary.total}</span>
+              <span className="text-xs font-mono text-muted-foreground">of {data.audit_summary.total}</span>
             </div>
-            <div className="mt-2 text-xs text-muted">
+            <div className="mt-2 text-xs text-muted-foreground">
               Candidate findings awaiting resolution
             </div>
           </div>
         </div>
 
         <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-emerald-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-emerald-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(16, 185, 129, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-emerald-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-          <div className="flex items-center justify-between mb-3 relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Remediated Findings</span>
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg group-hover:bg-emerald-600 group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300 ease-out">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Remediated Findings</span>
+            <div className="p-2 bg-emerald-50 text-success-foreground rounded-lg">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="relative z-10">
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold font-mono text-emerald-600 transition-transform duration-300 group-hover:translate-x-0.5">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono text-success-foreground">
                 {data.audit_summary.resolved}
               </span>
               <span className="text-xs font-semibold text-emerald-700">Verified</span>
             </div>
-            <div className="mt-2 text-xs text-muted">
+            <div className="mt-2 text-xs text-muted-foreground">
               Enforced across infrastructure targets
             </div>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <div
-          onMouseMove={handleCardMouseMove}
-          className="lg:col-span-7 xl:col-span-8 relative overflow-hidden group bg-surface border border-border hover:border-blue-400/80 rounded-2xl p-5 shadow-xs hover:shadow-lg hover:shadow-blue-500/10 hover:-translate-y-1 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel flex min-w-0 flex-col justify-between overflow-hidden p-4 sm:p-5 xl:col-span-8"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(350px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.08), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-blue-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
 
-          <div className="relative z-10">
+          <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-primary group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300" />
+                  <TrendingUp className="w-4 h-4 text-primary" />
                   30-Day Threat Incident Velocity
                 </h2>
-                <p className="text-xs text-muted">Daily distribution of recorded attack events by severity</p>
+                <p className="text-xs text-muted-foreground">Daily distribution of recorded attack events by severity</p>
               </div>
               <div className="flex items-center gap-3 text-[11px] shrink-0">
-                <span className="flex items-center gap-1 text-rose-600 font-medium">
-                  <span className="w-2.5 h-2.5 bg-rose-500 rounded-xs" /> Critical
+                <span className="flex items-center gap-1 font-medium text-foreground">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-destructive" /> Critical
                 </span>
-                <span className="flex items-center gap-1 text-amber-600 font-medium">
-                  <span className="w-2.5 h-2.5 bg-amber-500 rounded-xs" /> High
+                <span className="flex items-center gap-1 font-medium text-foreground">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-warning" /> High
                 </span>
-                <span className="flex items-center gap-1 text-yellow-600 font-medium">
-                  <span className="w-2.5 h-2.5 bg-yellow-500 rounded-xs" /> Medium
+                <span className="flex items-center gap-1 font-medium text-foreground">
+                  <span className="w-2.5 h-2.5 rounded-xs bg-primary" /> Medium
                 </span>
               </div>
             </div>
@@ -447,65 +380,57 @@ export default function AnalyticsPage() {
             <div className="h-[340px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data.trend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                  <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} tickMargin={8} minTickGap={28} tickLine={false} />
-                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} allowDecimals={false} width={28} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                  <XAxis dataKey="date" stroke="var(--color-muted-foreground)" fontSize={11} tickMargin={8} minTickGap={28} tickLine={false} />
+                  <YAxis stroke="var(--color-muted-foreground)" fontSize={11} tickLine={false} allowDecimals={false} width={28} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#ffffff",
+                      backgroundColor: "var(--color-card)",
                       borderRadius: "8px",
-                      border: "1px solid #e2e8f0",
+                      border: "1px solid var(--color-border)",
                       fontSize: "12px",
-                      boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)",
+                      boxShadow: "var(--shadow-sm)",
                     }}
                   />
-                  <Area type="monotone" dataKey="critical" stackId="1" stroke={COLORS.Critical} fill={COLORS.Critical} fillOpacity={0.65} />
-                  <Area type="monotone" dataKey="high" stackId="1" stroke={COLORS.High} fill={COLORS.High} fillOpacity={0.65} />
-                  <Area type="monotone" dataKey="medium" stackId="1" stroke={COLORS.Medium} fill={COLORS.Medium} fillOpacity={0.65} />
+                  <Area isAnimationActive={false} type="monotone" dataKey="critical" stackId="1" stroke={COLORS.Critical} fill={COLORS.Critical} fillOpacity={0.24} />
+                  <Area isAnimationActive={false} type="monotone" dataKey="high" stackId="1" stroke={COLORS.High} fill={COLORS.High} fillOpacity={0.24} />
+                  <Area isAnimationActive={false} type="monotone" dataKey="medium" stackId="1" stroke={COLORS.Medium} fill={COLORS.Medium} fillOpacity={0.24} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          <div className="pt-3 mt-2 border-t border-border flex items-center justify-between text-xs text-muted relative z-10">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
             <span>Includes live sensor events & authenticated test traffic</span>
-            <Link href="/threats" className="text-primary hover:underline font-medium whitespace-nowrap shrink-0 hover:translate-x-0.5 transition-transform">
+            <Link href="/threats" className="text-primary hover:underline font-medium whitespace-nowrap shrink-0">
               Explore Threat Stream →
             </Link>
           </div>
         </div>
 
         <div
-          onMouseMove={handleCardMouseMove}
-          className="lg:col-span-5 xl:col-span-4 relative overflow-hidden group bg-surface border border-border hover:border-orange-400/80 rounded-2xl p-5 shadow-xs hover:shadow-lg hover:shadow-orange-500/10 hover:-translate-y-1 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel flex min-w-0 flex-col justify-between overflow-hidden p-4 sm:p-5 xl:col-span-4"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(280px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(249, 115, 22, 0.08), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-orange-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
 
-          <div className="relative z-10">
+          <div>
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-base font-bold text-foreground">Severity Distribution</h2>
               <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-orange-50 text-orange-700 border border-orange-200">
                 {totalThreatEvents} Events
               </span>
             </div>
-            <p className="text-xs text-muted mb-4">Breakdown by CVSS severity impact</p>
+            <p className="text-xs text-muted-foreground mb-4">Breakdown by CVSS severity impact</p>
 
             <div className="h-[210px] w-full">
               {data.severity_distribution.every((item) => item.value === 0) ? (
-                <div className="h-full flex items-center justify-center text-xs text-muted">
+                <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
                   No threat events recorded in this window.
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
+                      isAnimationActive={false}
                       data={data.severity_distribution}
                       cx="50%"
                       cy="50%"
@@ -517,15 +442,15 @@ export default function AnalyticsPage() {
                       {data.severity_distribution.map((entry, index) => (
                         <Cell
                           key={`cell-${index}`}
-                          fill={COLORS[entry.name as keyof typeof COLORS] || "#94a3b8"}
+                          fill={COLORS[entry.name as keyof typeof COLORS] || "var(--color-muted-foreground)"}
                         />
                       ))}
                     </Pie>
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "#ffffff",
+                        backgroundColor: "var(--color-card)",
                         borderRadius: "8px",
-                        border: "1px solid #e2e8f0",
+                        border: "1px solid var(--color-border)",
                         fontSize: "12px",
                       }}
                     />
@@ -536,19 +461,19 @@ export default function AnalyticsPage() {
             </div>
 
             <div className="mt-4 pt-4 border-t border-border space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-muted">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 Audit Findings by Severity
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {data.audit_distribution.map((item) => (
                   <div
                     key={item.name}
-                    className="p-2 rounded-lg bg-gray-50 border border-border/80 flex items-center justify-between text-xs"
+                    className="p-2 rounded-lg bg-background border border-border/80 flex items-center justify-between text-xs"
                   >
-                    <span className="flex items-center gap-1.5 font-medium text-slate-700">
+                    <span className="flex items-center gap-1.5 font-medium text-foreground">
                       <span
                         className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: COLORS[item.name as keyof typeof COLORS] || "#94a3b8" }}
+                        style={{ backgroundColor: COLORS[item.name as keyof typeof COLORS] || "var(--color-muted-foreground)" }}
                       />
                       {item.name}
                     </span>
@@ -559,44 +484,32 @@ export default function AnalyticsPage() {
             </div>
           </div>
 
-          <div className="pt-3 mt-2 border-t border-border flex items-center justify-between text-xs text-muted relative z-10">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
             <span>Classified with ML Random Forest</span>
-            <Link href="/devsecops" className="text-primary hover:underline font-medium whitespace-nowrap shrink-0 hover:translate-x-0.5 transition-transform">
+            <Link href="/devsecops" className="text-primary hover:underline font-medium whitespace-nowrap shrink-0">
               DevSecOps →
             </Link>
           </div>
         </div>
       </div>
 
-      <div
-        onMouseMove={handleCardMouseMove}
-        className="relative overflow-hidden group bg-surface border border-border hover:border-purple-400/80 rounded-2xl shadow-xs hover:shadow-lg hover:shadow-purple-500/10 hover:-translate-y-1 transition-all duration-300 ease-out"
-      >
-        <div
-          className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-          style={{
-            background:
-              "radial-gradient(380px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(147, 51, 234, 0.08), transparent 80%)",
-          }}
-        />
-        <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-purple-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-        <div className="relative z-10">
-          <div className="p-5 sm:p-6 border-b border-border/70 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section aria-labelledby="analytics-observations" className="ds-panel min-w-0 overflow-hidden">
+        <div>
+          <div className="p-5 sm:p-6 border-b border-border/70 bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start sm:items-center gap-3 min-w-0">
-              <div className="p-2.5 bg-purple-50 text-purple-600 rounded-xl border border-purple-100 shrink-0 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300">
+              <div className="p-2.5 bg-purple-50 text-purple-600 rounded-xl border border-purple-100 shrink-0">
                 <ClipboardList className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-bold text-foreground">
+                  <h2 id="analytics-observations" className="text-base font-bold text-foreground sm:text-lg">
                     Audit Observations & Reconnaissance Evidence
                   </h2>
                   <span className="inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
                     {data.audit_summary.total} total
                   </span>
                 </div>
-                <p className="text-xs text-muted mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   {data.audit_summary.open} open action items • {data.audit_summary.resolved} resolved across all target assessment stages.
                 </p>
               </div>
@@ -604,27 +517,30 @@ export default function AnalyticsPage() {
 
             <Link
               href="/devsecops"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-blue-700 text-white text-xs font-semibold transition-all shadow-xs shrink-0 self-start sm:self-auto hover:scale-[1.02]"
+              className="ds-button ds-button-secondary shrink-0 self-start sm:self-auto"
             >
               <span>Audit Center</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="px-5 sm:px-6 py-3 border-b border-border bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="px-5 sm:px-6 py-3 border-b border-border bg-background/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="relative w-full lg:w-80">
-              <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 w-3.5 h-3.5 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
+                aria-label="Search audit observations"
                 placeholder="Search observation, target..."
                 value={observationSearch}
                 onChange={(e) => setObservationSearch(e.target.value)}
-                className="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                className="ds-input w-full py-2 pl-9 pr-8 text-sm"
               />
               {observationSearch && (
                 <button
+                  type="button"
+                  aria-label="Clear observation search"
                   onClick={() => setObservationSearch("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-muted-foreground transition-colors duration-200 hover:text-foreground"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -632,15 +548,17 @@ export default function AnalyticsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-wrap items-center bg-white p-0.5 rounded-lg border border-border text-xs font-medium shadow-2xs">
+              <div role="group" aria-label="Observation severity" className="flex flex-wrap items-center rounded-lg border border-border bg-card p-0.5 text-xs font-medium">
                 {["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"].map((sev) => (
                   <button
                     key={sev}
+                    type="button"
                     onClick={() => setSeverityFilter(sev)}
-                    className={`px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
+                    aria-pressed={severityFilter === sev}
+                    className={`min-h-8 px-2.5 rounded-md border border-transparent transition-colors duration-200 whitespace-nowrap ${
                       severityFilter === sev
-                        ? "bg-purple-50 text-purple-700 border border-purple-200/80 shadow-2xs font-semibold"
-                        : "text-muted hover:text-foreground"
+                        ? "bg-primary/10 text-primary border-primary/20 font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {sev}
@@ -649,16 +567,17 @@ export default function AnalyticsPage() {
               </div>
 
               <select
+                aria-label="Filter observations by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="text-xs bg-white border border-border rounded-lg px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shrink-0 shadow-2xs"
+                className="ds-input min-w-0 max-w-full py-2 text-sm"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="Open">Open</option>
                 <option value="Resolved">Resolved</option>
               </select>
 
-              <span className="text-[11px] font-mono text-muted px-2 py-1 rounded-md bg-white border border-border/80 whitespace-nowrap">
+              <span className="text-[11px] font-mono text-muted-foreground px-2 py-1 rounded-md bg-card border border-border/80 whitespace-nowrap">
                 {filteredObservations.length} shown
               </span>
             </div>
@@ -666,10 +585,10 @@ export default function AnalyticsPage() {
 
           <div className="p-5 sm:p-6">
             {filteredObservations.length === 0 ? (
-              <div className="p-8 text-center text-muted border border-dashed border-border rounded-xl bg-gray-50/50 flex flex-col items-center justify-center">
+              <div className="p-8 text-center text-muted-foreground border border-dashed border-border rounded-xl bg-background/50 flex flex-col items-center justify-center">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-80" />
                 <p className="text-xs font-semibold text-foreground">No audit observations match this criteria.</p>
-                <p className="text-[11px] text-muted mt-0.5">Try resetting the search keyword or severity filters.</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Try resetting the search keyword or severity filters.</p>
                 {(observationSearch || severityFilter !== "ALL" || statusFilter !== "ALL") && (
                   <button
                     onClick={() => {
@@ -691,7 +610,7 @@ export default function AnalyticsPage() {
                   return (
                     <div
                       key={finding.id}
-                      className="p-4 rounded-xl border border-border bg-white hover:border-purple-300 hover:shadow-xs hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
+                      className="ds-panel flex min-w-0 flex-col justify-between p-4"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2 mb-2">
@@ -713,16 +632,16 @@ export default function AnalyticsPage() {
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-1.5 text-xs text-muted mb-3 font-mono bg-gray-50 px-2.5 py-1.5 rounded-lg border border-gray-100">
-                          <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span className="truncate flex-1 text-slate-700 font-medium">{finding.target}</span>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-3 font-mono bg-background px-2.5 py-1.5 rounded-lg border border-border">
+                          <Globe className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                          <span className="truncate flex-1 text-foreground font-medium">{finding.target}</span>
                           <button
                             onClick={() => copyToClipboard(finding.target)}
-                            className="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-gray-200/60 transition-colors"
+                            className="p-1 text-muted-foreground hover:text-foreground rounded hover:bg-gray-200/60 transition-colors"
                             title="Copy target URL"
                           >
                             {copiedTarget === finding.target ? (
-                              <Check className="w-3 h-3 text-emerald-600" />
+                              <Check className="w-3 h-3 text-success-foreground" />
                             ) : (
                               <Copy className="w-3 h-3" />
                             )}
@@ -730,7 +649,7 @@ export default function AnalyticsPage() {
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[11px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
                         <span
                           className={`inline-flex items-center gap-1 font-semibold rounded-full px-2 py-0.5 ${
                             isResolved
@@ -739,9 +658,9 @@ export default function AnalyticsPage() {
                           }`}
                         >
                           {isResolved ? (
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            <CheckCircle2 className="w-3 h-3 text-success-foreground" />
                           ) : (
-                            <CircleDot className="w-3 h-3 text-amber-600" />
+                            <CircleDot className="w-3 h-3 text-warning-foreground" />
                           )}
                           {finding.status}
                         </span>
@@ -749,14 +668,14 @@ export default function AnalyticsPage() {
                         <div className="flex items-center gap-2">
                           <Link
                             href={`/assistant?q=Analyze audit observation '${finding.title}' for target ${finding.target} and generate a defensive remediation plan.`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-purple-50 hover:bg-purple-600 hover:text-white text-purple-700 border border-purple-200 transition-all shadow-2xs"
+                            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-primary/20 bg-primary/5 px-2.5 py-1 font-semibold text-primary transition-colors duration-200 hover:bg-primary/10"
                           >
                             <Sparkles className="w-3 h-3" />
                             <span>Remediate with AI</span>
                           </Link>
                           <Link
                             href="/devsecops"
-                            className="p-1 text-slate-400 hover:text-primary transition-colors"
+                            className="p-1 text-muted-foreground hover:text-primary transition-colors"
                             title="Open in DevSecOps assessment"
                           >
                             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -770,19 +689,19 @@ export default function AnalyticsPage() {
             )}
           </div>
 
-          <div className="p-4 border-t border-border bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted">
+          <div className="p-4 border-t border-border bg-background/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>
               Displaying {filteredObservations.length} of {data.audit_summary.recent.length} recent audit observations
             </span>
             <Link
               href="/devsecops"
-              className="text-primary font-semibold hover:underline flex items-center gap-1 self-start sm:self-auto hover:translate-x-0.5 transition-transform"
+              className="text-primary font-semibold hover:underline flex items-center gap-1 self-start sm:self-auto"
             >
               Open Full Multi-Agent DevSecOps Center <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

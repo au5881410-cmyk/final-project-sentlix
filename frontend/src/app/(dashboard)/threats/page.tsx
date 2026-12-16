@@ -78,14 +78,6 @@ export default function ThreatDetectionPage() {
   const [trafficFilter, setTrafficFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
-  const handleCardMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    e.currentTarget.style.setProperty("--mouse-x", `${x}px`);
-    e.currentTarget.style.setProperty("--mouse-y", `${y}px`);
-  };
-
   const copyToClipboard = (text: string) => {
     navigator.clipboard?.writeText(text);
     setCopiedIp(text);
@@ -232,245 +224,187 @@ export default function ThreatDetectionPage() {
   }, [threats, searchQuery, severityFilter, trafficFilter, statusFilter]);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-fade-in">
+    <div className="min-w-0 max-w-[1440px] mx-auto space-y-6 pb-12">
       {actionFeedback && (
-        <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs font-medium animate-slide-up shadow-xs">
+        <div role="status" className="flex items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-2.5 text-xs font-medium text-foreground">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
             <span>{actionFeedback}</span>
           </div>
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={() => setActionFeedback(null)}
-            className="p-1 text-blue-500 hover:text-blue-700 rounded transition-colors"
+            className="shrink-0 rounded p-1.5 text-primary transition-colors duration-200 hover:bg-muted"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
-      <div
-        onMouseMove={handleCardMouseMove}
-        className="relative overflow-hidden group flex flex-col lg:flex-row justify-between lg:items-center gap-4 bg-surface p-6 rounded-2xl border border-border hover:border-rose-400/60 shadow-xs hover:shadow-lg hover:shadow-rose-500/5 hover:-translate-y-0.5 transition-all duration-300 ease-out"
+      <header
+        className="flex min-w-0 flex-col justify-between gap-4 border-b border-border pb-4 xl:flex-row xl:items-end"
       >
-        <div
-          className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-          style={{
-            background:
-              "radial-gradient(350px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(225, 29, 72, 0.07), transparent 80%)",
-          }}
-        />
-        <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-rose-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-        <div className="flex items-start sm:items-center gap-3.5 relative z-10 min-w-0">
-          <div className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-rose-600 shrink-0 shadow-inner group-hover:scale-105 group-hover:-rotate-6 transition-transform duration-300">
+        <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+          <div className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-critical-foreground shrink-0">
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground truncate">
+              <h1 className="ds-page-heading">
                 AI Threat Detection & Intrusion Prevention
               </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200 whitespace-nowrap shadow-2xs">
-                <Radio className="w-3 h-3 text-emerald-500 animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200 whitespace-nowrap">
+                <Radio className="w-3 h-3 text-emerald-500" />
                 Live Sensor Feed
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shadow-2xs">
-                <Shield className="w-3 h-3 text-blue-600" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-2.5 py-0.5 text-xs font-medium text-primary">
+                <Shield className="w-3 h-3 shrink-0" aria-hidden="true" />
                 Random Forest IDS + Suricata Rules
               </span>
             </div>
-            <p className="text-xs text-muted mt-1 leading-relaxed">
+            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
               Continuous network classification stream, adversary IP tracking, and prioritized DevSecOps audit findings.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0 relative z-10">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             onClick={handleManualRefresh}
             disabled={isRefreshing}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-border bg-white hover:bg-gray-50 text-foreground rounded-lg transition-all shadow-xs disabled:opacity-50 whitespace-nowrap hover:shadow-sm"
+            className="ds-button ds-button-secondary"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-primary" : "text-muted"}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-primary" : "text-muted-foreground"}`} />
             <span>{isRefreshing ? "Refreshing..." : "Refresh Stream"}</span>
           </button>
 
           <Link
             href="/assistant?q=Analyze current active threats, check if any persistent attacking IPs should be blacklisted, and prioritize containment rules."
-            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-primary hover:bg-blue-700 text-white rounded-lg transition-all shadow-xs whitespace-nowrap hover:shadow-md hover:scale-[1.02]"
+            className="ds-button ds-button-primary"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Ask Copilot</span>
           </Link>
         </div>
-      </div>
+      </header>
 
       <TrafficSimulator onComplete={fetchThreats} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-blue-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-blue-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-blue-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-          <div className="flex items-center justify-between mb-3 relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Total Events</span>
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover:bg-primary group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300 ease-out">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Total Events</span>
+            <div className="p-2 bg-blue-50 text-primary rounded-lg">
               <Shield className="w-4 h-4" />
             </div>
           </div>
-          <div className="relative z-10">
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold font-mono text-foreground transition-transform duration-300 group-hover:translate-x-0.5">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono text-foreground">
                 {threats.length}
               </span>
               <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
                 {openCount} Open
               </span>
             </div>
-            <div className="mt-2 text-xs text-muted flex items-center justify-between">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
               <span>{threats.length - simulatedCount} recorded</span>
               <span>•</span>
-              <span className="text-blue-600 font-medium">{simulatedCount} simulated</span>
+              <span className="text-primary font-medium">{simulatedCount} simulated</span>
             </div>
           </div>
         </div>
 
         <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-red-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-red-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(220, 38, 38, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-red-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-          <div className="flex items-center justify-between mb-3 relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Critical Threats</span>
-            <div className="p-2 bg-red-50 text-red-600 rounded-lg group-hover:bg-red-600 group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300 ease-out">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Critical Threats</span>
+            <div className="p-2 bg-red-50 text-critical-foreground rounded-lg">
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
-          <div className="relative z-10">
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold font-mono text-red-600 transition-transform duration-300 group-hover:translate-x-0.5">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono text-critical-foreground">
                 {criticalCount}
               </span>
               <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
                 {highCount} High
               </span>
             </div>
-            <div className="mt-2 text-xs text-muted">
-              <span className="text-rose-600 font-semibold">{criticalCount + highCount} prioritized</span> for triage
+            <div className="mt-2 text-xs text-muted-foreground">
+              <span className="text-critical-foreground font-semibold">{criticalCount + highCount} prioritized</span> for triage
             </div>
           </div>
         </div>
 
         <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-amber-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-amber-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(217, 119, 6, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-amber-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-          <div className="flex items-center justify-between mb-3 relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Unique Sources</span>
-            <div className="p-2 bg-amber-50 text-amber-600 rounded-lg group-hover:bg-amber-600 group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300 ease-out">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Unique Sources</span>
+            <div className="p-2 bg-amber-50 text-warning-foreground rounded-lg">
               <Server className="w-4 h-4" />
             </div>
           </div>
-          <div className="relative z-10">
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold font-mono text-foreground transition-transform duration-300 group-hover:translate-x-0.5">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono text-foreground">
                 {uniqueSources}
               </span>
-              <span className="text-xs text-muted">IPs</span>
+              <span className="text-xs text-muted-foreground">IPs</span>
             </div>
-            <div className="mt-2 text-xs text-muted">
+            <div className="mt-2 text-xs text-muted-foreground">
               Ingress IPs monitored across perimeter
             </div>
           </div>
         </div>
 
         <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-emerald-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-emerald-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(16, 185, 129, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-emerald-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-          <div className="flex items-center justify-between mb-3 relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">AI Confidence</span>
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg group-hover:bg-emerald-600 group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300 ease-out">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">AI Confidence</span>
+            <div className="p-2 bg-emerald-50 text-success-foreground rounded-lg">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="relative z-10">
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold font-mono text-emerald-600 transition-transform duration-300 group-hover:translate-x-0.5">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono text-success-foreground">
                 {avgConfidence}%
               </span>
               <span className="text-xs text-emerald-700 font-semibold">Ensemble</span>
             </div>
-            <div className="mt-2 text-xs text-muted">
+            <div className="mt-2 text-xs text-muted-foreground">
               Random Forest + Suricata detection
             </div>
           </div>
         </div>
 
         <div
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-purple-400/80 rounded-xl p-4 shadow-xs hover:shadow-lg hover:shadow-purple-500/10 hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-between"
+          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(160px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(147, 51, 234, 0.09), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-purple-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-          <div className="flex items-center justify-between mb-3 relative z-10">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted">RF-IDS Accuracy</span>
-            <div className="p-2 bg-purple-50 text-purple-600 rounded-lg group-hover:bg-purple-600 group-hover:text-white group-hover:scale-110 group-hover:-rotate-6 transition-all duration-300 ease-out">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">RF-IDS Accuracy</span>
+            <div className="p-2 bg-purple-50 text-purple-600 rounded-lg">
               <Cpu className="w-4 h-4" />
             </div>
           </div>
-          <div className="relative z-10">
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold font-mono text-purple-700 transition-transform duration-300 group-hover:translate-x-0.5">
+          <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-2xl font-bold font-mono text-purple-700">
                 {modelTelemetry ? `${modelTelemetry.metrics.accuracy}%` : "94.2%"}
               </span>
               <span className="text-xs font-mono font-semibold text-indigo-700">
                 {modelTelemetry ? `${modelTelemetry.metrics.latency_ms}ms` : "1.2ms"}
               </span>
             </div>
-            <div className="mt-2 text-xs text-muted">
+            <div className="mt-2 text-xs text-muted-foreground">
               F1 {modelTelemetry ? `${modelTelemetry.metrics.f1_score}%` : "93.3%"} · Holdout benchmark
             </div>
           </div>
@@ -479,22 +413,13 @@ export default function ThreatDetectionPage() {
 
       {modelTelemetry && (
         <section
-          onMouseMove={handleCardMouseMove}
-          className="relative overflow-hidden group bg-surface border border-border hover:border-indigo-400/70 rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-lg hover:shadow-indigo-500/5 hover:-translate-y-0.5 transition-all duration-300 ease-out"
+          className="ds-panel min-w-0 overflow-hidden p-5 sm:p-6"
         >
-          <div
-            className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-            style={{
-              background:
-                "radial-gradient(350px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(79, 70, 229, 0.07), transparent 80%)",
-            }}
-          />
-          <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-indigo-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
 
-          <div className="relative z-10 space-y-5">
+          <div className="space-y-5">
             <div className={`flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${showModelDetails ? "border-b border-border/60 pb-3.5" : ""}`}>
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="p-2 bg-indigo-50 border border-indigo-200/80 text-indigo-600 rounded-xl shrink-0 group-hover:scale-105 group-hover:-rotate-6 transition-transform duration-300">
+                <div className="p-2 bg-indigo-50 border border-indigo-200/80 text-indigo-600 rounded-xl shrink-0">
                   <Cpu className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -506,27 +431,29 @@ export default function ThreatDetectionPage() {
                       v{modelTelemetry.version} · {modelTelemetry.status}
                     </span>
                   </div>
-                  <p className="text-xs text-muted mt-0.5">{modelTelemetry.dataset}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{modelTelemetry.dataset}</p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs font-mono shrink-0">
-                <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 whitespace-nowrap">
+                <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
                   Accuracy: <strong className="text-emerald-700">{modelTelemetry.metrics.accuracy}%</strong>
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 whitespace-nowrap">
+                <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
                   Precision: <strong className="text-blue-700">{modelTelemetry.metrics.precision}%</strong>
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 whitespace-nowrap">
+                <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
                   F1: <strong className="text-indigo-700">{modelTelemetry.metrics.f1_score}%</strong>
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 whitespace-nowrap">
-                  Latency: <strong className="text-slate-900">{modelTelemetry.metrics.latency_ms}ms</strong>
+                <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
+                  Latency: <strong className="text-foreground">{modelTelemetry.metrics.latency_ms}ms</strong>
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowModelDetails((prev) => !prev)}
-                  className="inline-flex items-center gap-1 font-sans font-semibold px-2.5 py-1 rounded-lg bg-white border border-border hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
+                  aria-expanded={showModelDetails}
+                  aria-controls="threat-model-details"
+                  className="ds-button ds-button-quiet px-2.5 py-1.5 font-sans"
                 >
                   {showModelDetails ? (
                     <>
@@ -543,10 +470,11 @@ export default function ThreatDetectionPage() {
               </div>
             </div>
 
-            {showModelDetails && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div id="threat-model-details" hidden={!showModelDetails}>
+              {showModelDetails && (
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
               <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5 text-indigo-600" />
                   Feature Attribution Weights
                 </h3>
@@ -557,30 +485,30 @@ export default function ThreatDetectionPage() {
                         <span className="font-mono font-semibold text-foreground">{feat.name}</span>
                         <span className="font-mono font-bold text-indigo-700">{feat.importance}%</span>
                       </div>
-                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-2 rounded-full bg-muted overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-blue-500 transition-all duration-500"
+                          className="h-full rounded-full bg-primary transition-[width] duration-200"
                           style={{ width: `${Math.min(100, feat.importance * 2.2)}%` }}
                         />
                       </div>
-                      <p className="text-[11px] text-muted">{feat.description}</p>
+                      <p className="text-[11px] text-muted-foreground">{feat.description}</p>
                     </div>
                   ))}
                 </div>
               </div>
 
               <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Holdout Evaluation Matrix (2,000 Flows)
                 </h3>
-                <div className="overflow-x-auto border border-border rounded-xl bg-white">
+                <div className="overflow-x-auto border border-border rounded-xl bg-card">
                   <table className="w-full text-xs text-left">
-                    <thead className="bg-slate-50 text-[11px] uppercase text-muted border-b border-border">
+                    <thead className="bg-background text-[11px] uppercase text-muted-foreground border-b border-border">
                       <tr>
-                        <th className="px-3.5 py-2.5 font-semibold">Actual Class</th>
-                        <th className="px-3.5 py-2.5 font-semibold">Predicted Benign</th>
-                        <th className="px-3.5 py-2.5 font-semibold">Predicted Attack</th>
-                        <th className="px-3.5 py-2.5 font-semibold text-right">Detection Rate</th>
+                        <th scope="col" className="px-3.5 py-2.5 font-semibold">Actual Class</th>
+                        <th scope="col" className="px-3.5 py-2.5 font-semibold">Predicted Benign</th>
+                        <th scope="col" className="px-3.5 py-2.5 font-semibold">Predicted Attack</th>
+                        <th scope="col" className="px-3.5 py-2.5 font-semibold text-right">Detection Rate</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -591,9 +519,9 @@ export default function ThreatDetectionPage() {
                             ? ((row.predicted_normal / total) * 100).toFixed(1)
                             : ((row.predicted_attack / total) * 100).toFixed(1);
                         return (
-                          <tr key={row.actual} className="hover:bg-slate-50/70">
+                          <tr key={row.actual} className="hover:bg-background/70">
                             <td className="px-3.5 py-2.5 font-semibold text-foreground">{row.actual}</td>
-                            <td className="px-3.5 py-2.5 font-mono text-slate-700">{row.predicted_normal}</td>
+                            <td className="px-3.5 py-2.5 font-mono text-foreground">{row.predicted_normal}</td>
                             <td className="px-3.5 py-2.5 font-mono text-rose-700 font-semibold">{row.predicted_attack}</td>
                             <td className="px-3.5 py-2.5 text-right font-mono font-bold text-emerald-700">{rate}%</td>
                           </tr>
@@ -603,61 +531,53 @@ export default function ThreatDetectionPage() {
                   </table>
                 </div>
               </div>
+              </div>
+              )}
             </div>
-            )}
           </div>
         </section>
       )}
 
-      <div
-        onMouseMove={handleCardMouseMove}
-        className="relative overflow-hidden group bg-surface border border-border hover:border-blue-400/60 rounded-2xl shadow-xs hover:shadow-md transition-all duration-300 ease-out"
-      >
-        <div
-          className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-          style={{
-            background:
-              "radial-gradient(400px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.04), transparent 80%)",
-          }}
-        />
-        <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-blue-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center" />
-
-        <div className="relative z-10">
-          <div className="p-5 border-b border-border/70 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section aria-labelledby="detected-threats" className="ds-panel min-w-0 overflow-hidden">
+        <div>
+          <div className="p-5 border-b border-border/70 bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h3 className="text-base font-bold text-foreground">Detected Threat Stream</h3>
+                <h2 id="detected-threats" className="text-base font-bold text-foreground">Detected Threat Stream</h2>
                 <span className="inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
                   {filteredThreats.length} of {threats.length} shown
                 </span>
               </div>
-              <p className="text-xs text-muted mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Real-time classification records from SentinelX inspection engine. Click status badges to triage.
               </p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
               <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 Ensemble ML Active
               </span>
             </div>
           </div>
 
-          <div className="px-5 py-3 border-b border-border bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="relative w-full lg:w-72">
-              <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+          <div className="flex flex-col justify-between gap-3 border-b border-border bg-background px-5 py-3 xl:flex-row xl:items-center">
+            <div className="relative w-full xl:w-72">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 w-3.5 h-3.5 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
+                aria-label="Search detected threats"
                 placeholder="Search IP, event ID, type..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                className="ds-input w-full py-2 pl-9 pr-8 text-sm"
               />
               {searchQuery && (
                 <button
+                  type="button"
+                  aria-label="Clear threat search"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-muted-foreground transition-colors duration-200 hover:text-foreground"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -665,15 +585,17 @@ export default function ThreatDetectionPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-wrap items-center bg-white p-0.5 rounded-lg border border-border text-xs font-medium shadow-2xs">
+              <div role="group" aria-label="Threat severity" className="flex flex-wrap items-center rounded-lg border border-border bg-card p-0.5 text-xs font-medium">
                 {["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"].map((sev) => (
                   <button
                     key={sev}
+                    type="button"
                     onClick={() => setSeverityFilter(sev)}
-                    className={`px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
+                    aria-pressed={severityFilter === sev}
+                    className={`min-h-8 px-2.5 rounded-md border border-transparent transition-colors duration-200 whitespace-nowrap ${
                       severityFilter === sev
-                        ? "bg-blue-50 text-blue-700 border border-blue-200/80 shadow-2xs font-semibold"
-                        : "text-muted hover:text-foreground"
+                        ? "bg-primary/10 text-primary border-primary/20 font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {sev}
@@ -682,9 +604,10 @@ export default function ThreatDetectionPage() {
               </div>
 
               <select
+                aria-label="Filter threats by traffic source"
                 value={trafficFilter}
                 onChange={(e) => setTrafficFilter(e.target.value)}
-                className="text-xs bg-white border border-border rounded-lg px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shrink-0 shadow-2xs"
+                className="ds-input min-w-0 max-w-full py-2 text-sm"
               >
                 <option value="ALL">All Traffic</option>
                 <option value="RECORDED">Recorded Only</option>
@@ -692,9 +615,10 @@ export default function ThreatDetectionPage() {
               </select>
 
               <select
+                aria-label="Filter threats by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="text-xs bg-white border border-border rounded-lg px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shrink-0 shadow-2xs"
+                className="ds-input min-w-0 max-w-full py-2 text-sm"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="Open">Open</option>
@@ -705,23 +629,23 @@ export default function ThreatDetectionPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="text-[11px] text-muted uppercase bg-gray-50/70 border-b border-border">
+            <table aria-labelledby="detected-threats" className="w-full text-left text-xs tabular-nums">
+              <thead className="text-[11px] text-muted-foreground uppercase bg-background/70 border-b border-border">
                 <tr>
-                  <th className="pl-5 pr-2.5 py-3 font-semibold whitespace-nowrap">Event ID & Time</th>
-                  <th className="px-2.5 py-3 font-semibold whitespace-nowrap">Classification</th>
-                  <th className="px-2.5 py-3 font-semibold whitespace-nowrap">Source IP</th>
-                  <th className="px-2.5 py-3 font-semibold whitespace-nowrap">Destination</th>
-                  <th className="px-2.5 py-3 font-semibold whitespace-nowrap">Confidence</th>
-                  <th className="px-2.5 py-3 font-semibold whitespace-nowrap">Severity</th>
-                  <th className="px-2.5 py-3 font-semibold whitespace-nowrap">Triage Status</th>
-                  <th className="pl-2.5 pr-5 py-3 font-semibold text-right whitespace-nowrap">Copilot</th>
+                  <th scope="col" className="pl-5 pr-2.5 py-3 font-semibold whitespace-nowrap">Event ID & Time</th>
+                  <th scope="col" className="px-2.5 py-3 font-semibold whitespace-nowrap">Classification</th>
+                  <th scope="col" className="px-2.5 py-3 font-semibold whitespace-nowrap">Source IP</th>
+                  <th scope="col" className="px-2.5 py-3 font-semibold whitespace-nowrap">Destination</th>
+                  <th scope="col" className="px-2.5 py-3 font-semibold whitespace-nowrap">Confidence</th>
+                  <th scope="col" className="px-2.5 py-3 font-semibold whitespace-nowrap">Severity</th>
+                  <th scope="col" className="px-2.5 py-3 font-semibold whitespace-nowrap">Triage Status</th>
+                  <th scope="col" className="pl-2.5 pr-5 py-3 font-semibold text-right whitespace-nowrap">Copilot</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-12 text-center text-muted">
+                    <td colSpan={8} className="px-4 py-12 text-center text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Loader2 className="w-6 h-6 animate-spin text-primary" />
                         <span className="text-xs font-semibold">Aggregating live threat telemetry...</span>
@@ -730,7 +654,7 @@ export default function ThreatDetectionPage() {
                   </tr>
                 ) : filteredThreats.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-muted">
+                    <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
                       <p className="text-xs font-semibold text-foreground">No events match your current filter.</p>
                       <button
                         onClick={() => {
@@ -756,10 +680,10 @@ export default function ThreatDetectionPage() {
                         : NaN;
 
                     return (
-                      <tr key={row.id} className="hover:bg-gray-50/80 transition-colors">
+                      <tr key={row.id} className="hover:bg-background/80 transition-colors">
                         <td className="pl-5 pr-2.5 py-2.5 whitespace-nowrap">
                           <div className="font-mono font-bold text-foreground">{row.id}</div>
-                          <div className="text-[11px] text-muted mt-0.5">{row.time}</div>
+                          <div className="text-[11px] text-muted-foreground mt-0.5">{row.time}</div>
                         </td>
 
                         <td className="px-2.5 py-2.5 whitespace-nowrap">
@@ -784,11 +708,11 @@ export default function ThreatDetectionPage() {
                             </span>
                             <button
                               onClick={() => copyToClipboard(row.source)}
-                              className="p-1 text-muted hover:text-foreground rounded"
+                              className="p-1 text-muted-foreground hover:text-foreground rounded"
                               title="Copy IP"
                             >
                               {copiedIp === row.source ? (
-                                <Check className="w-3 h-3 text-emerald-600" />
+                                <Check className="w-3 h-3 text-success-foreground" />
                               ) : (
                                 <Copy className="w-3 h-3" />
                               )}
@@ -796,7 +720,7 @@ export default function ThreatDetectionPage() {
                           </div>
                         </td>
 
-                        <td className="px-2.5 py-2.5 whitespace-nowrap font-mono text-muted text-[11px] max-w-[130px] truncate" title={row.destination}>
+                        <td className="px-2.5 py-2.5 whitespace-nowrap font-mono text-muted-foreground text-[11px] max-w-[130px] truncate" title={row.destination}>
                           {row.destination}
                         </td>
 
@@ -837,13 +761,15 @@ export default function ThreatDetectionPage() {
                         </td>
 
                         <td className="px-2.5 py-2.5 whitespace-nowrap">
-                          <div className="inline-flex items-center rounded-lg border border-border bg-white p-0.5 shadow-2xs">
+                          <div className="inline-flex items-center rounded-lg border border-border bg-card p-0.5">
                             {(["Open", "Investigating", "Resolved"] as const).map((st) => {
                               const isCurrent = row.status?.toLowerCase() === st.toLowerCase();
                               return (
                                 <button
                                   key={st}
+                                  type="button"
                                   disabled={isUpdating}
+                                  aria-pressed={isCurrent}
                                   onClick={() => handleUpdateThreatStatus(row.id, st)}
                                   className={`px-1.5 py-0.5 text-[10px] font-medium rounded transition-all ${
                                     isCurrent
@@ -852,7 +778,7 @@ export default function ThreatDetectionPage() {
                                         : st === "Investigating"
                                         ? "bg-amber-100 text-amber-800 font-bold"
                                         : "bg-emerald-100 text-emerald-800 font-bold"
-                                      : "text-muted hover:text-foreground hover:bg-gray-100"
+                                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
                                   } disabled:opacity-50`}
                                 >
                                   {isUpdating && isCurrent ? (
@@ -869,7 +795,7 @@ export default function ThreatDetectionPage() {
                         <td className="pl-2.5 pr-5 py-2.5 whitespace-nowrap text-right">
                           <Link
                             href={`/assistant?q=Analyze attack event ${row.id} of type ${row.type} from IP ${row.source} directed at ${row.destination} and suggest immediate mitigation.`}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-primary/5 hover:bg-primary hover:text-white text-primary border border-primary/20 rounded-md transition-all shadow-2xs"
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-primary/5 hover:bg-primary hover:text-white text-primary border border-primary/20 rounded-md transition-all"
                           >
                             <Sparkles className="w-3 h-3" />
                             <span>Ask AI</span>
@@ -883,7 +809,7 @@ export default function ThreatDetectionPage() {
             </table>
           </div>
 
-          <div className="p-4 border-t border-border bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted">
+          <div className="p-4 border-t border-border bg-background/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>
               Displaying {filteredThreats.length} of {threats.length} recorded threat incidents
             </span>
@@ -898,7 +824,7 @@ export default function ThreatDetectionPage() {
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

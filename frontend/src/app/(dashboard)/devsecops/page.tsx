@@ -6,7 +6,7 @@ import MarkdownReport, { stripEmojis, normalizeMarkdownText } from "@/components
 import { AuditObservations, type AuditFinding } from "@/components/AuditObservations";
 import { PipelineChecks, type ManualPipelineStatus, type PipelineRun } from "@/components/PipelineChecks";
 import { SiteLens } from "@/components/SiteLens";
-import { HoverCard, HoverTileOverlay, handleSpotlightMove } from "@/components/ui/HoverCard";
+import { HoverCard, HoverTileOverlay } from "@/components/ui/HoverCard";
 import {
   Activity,
   AlertCircle,
@@ -426,30 +426,30 @@ export default function DevSecOpsPage() {
     : "bg-slate-400";
 
   return (
-    <div className="max-w-[1440px] mx-auto space-y-6 pb-12">
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-border">
+    <div className="min-w-0 max-w-[1440px] mx-auto space-y-6 pb-12">
+      <header className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-4 border-b border-border">
         <div className="min-w-0">
-          <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+          <div className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
             <span>Security Audit</span>
             <span className="text-slate-300">/</span>
-            <span className="text-slate-700">DevSecOps Assessment</span>
+            <span className="text-foreground">DevSecOps Assessment</span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">Security Assessment</h1>
+            <h1 className="ds-page-heading">Security Assessment</h1>
             <span
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-foreground"
               aria-live="polite"
             >
               <span className={`h-1.5 w-1.5 rounded-full ${statusDotColor}`} />
               <span className="capitalize">{audit?.status || (connectionError ? "Unavailable" : "Connecting")}</span>
               {audit?.status === "running" && (
-                <span className="border-l border-border pl-2 font-mono text-[11px] text-slate-500">
+                <span className="border-l border-border pl-2 font-mono text-[11px] text-muted-foreground">
                   Stage {audit.completed + 1}/{stageTotal}
                 </span>
               )}
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Configure target scope, run multi-stage active reconnaissance, inspect verified observations, and export reports.
           </p>
         </div>
@@ -459,9 +459,9 @@ export default function DevSecOpsPage() {
             type="button"
             onClick={handleManualRefresh}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors disabled:opacity-50"
+            className="ds-button ds-button-secondary"
           >
-            <RefreshCw className={`h-3.5 w-3.5 text-slate-500 ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 text-muted-foreground ${refreshing ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
 
@@ -470,7 +470,7 @@ export default function DevSecOpsPage() {
               type="button"
               onClick={handleStop}
               disabled={actionLoading}
-              className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 transition-colors disabled:opacity-50"
+              className="ds-button ds-button-danger"
             >
               <Pause className="h-3.5 w-3.5" />
               <span>Stop Scan</span>
@@ -481,7 +481,7 @@ export default function DevSecOpsPage() {
             <button
               type="button"
               onClick={downloadReport}
-              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 transition-colors"
+              className="ds-button ds-button-quiet"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export Report (.md)</span>
@@ -536,7 +536,7 @@ export default function DevSecOpsPage() {
           className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800"
         >
           <div className="flex items-center gap-2.5">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-critical-foreground" />
             <div>
               <span className="font-semibold">Assessment notice:</span> {audit.error}
             </div>
@@ -560,27 +560,26 @@ export default function DevSecOpsPage() {
 
       <section
         aria-label="Assessment summary metrics"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border rounded-lg border border-border bg-white shadow-xs hover:shadow-md transition-shadow duration-300 overflow-hidden"
+        className="ds-panel grid grid-cols-1 gap-px overflow-hidden bg-border sm:grid-cols-2 xl:grid-cols-4"
       >
         <button
           type="button"
           onClick={() => setWorkspaceTab("assessment")}
-          onMouseMove={handleSpotlightMove}
-          className="relative overflow-hidden group p-4 text-left transition-colors duration-300 flex flex-col justify-between gap-2"
+          className="relative group flex min-w-0 flex-col justify-between gap-2 bg-card p-4 text-left transition-colors duration-200 hover:bg-muted focus-visible:outline-offset-[-2px]"
         >
           <HoverTileOverlay accent="blue" />
           <div className="relative z-10 flex flex-col justify-between gap-2 h-full w-full">
-            <span className="text-xs font-medium text-slate-500 group-hover:text-blue-700 transition-colors">
+            <span className="text-xs font-medium text-muted-foreground group-hover:text-blue-700 transition-colors">
               Stage Progress
             </span>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xl font-semibold font-mono tabular-nums text-slate-900">
+              <span className="text-xl font-semibold font-mono tabular-nums text-foreground">
                 {audit ? `${stageCompleted}/${stageTotal}` : "—"}
               </span>
-              <span className="text-[11px] font-mono text-slate-500 tabular-nums">{audit ? `${stagePct}%` : "Idle"}</span>
+              <span className="text-[11px] font-mono text-muted-foreground tabular-nums">{audit ? `${stagePct}%` : "Idle"}</span>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-              <div className="h-full bg-blue-600 transition-all duration-300" style={{ width: `${stagePct}%` }} />
+            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+              <div className="h-full bg-primary transition-all duration-300" style={{ width: `${stagePct}%` }} />
             </div>
           </div>
         </button>
@@ -588,68 +587,65 @@ export default function DevSecOpsPage() {
         <button
           type="button"
           onClick={() => openWorkspaceTab("observations")}
-          onMouseMove={handleSpotlightMove}
-          className="relative overflow-hidden group p-4 text-left transition-colors duration-300 flex flex-col justify-between gap-1.5"
+          className="relative group flex min-w-0 flex-col justify-between gap-1.5 bg-card p-4 text-left transition-colors duration-200 hover:bg-muted focus-visible:outline-offset-[-2px]"
         >
           <HoverTileOverlay accent="amber" />
           <div className="relative z-10 flex flex-col justify-between gap-1.5 h-full w-full">
-            <span className="text-xs font-medium text-slate-500 group-hover:text-amber-700 transition-colors">
+            <span className="text-xs font-medium text-muted-foreground group-hover:text-amber-700 transition-colors">
               Audit Observations
             </span>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xl font-semibold font-mono tabular-nums text-slate-900">
+              <span className="text-xl font-semibold font-mono tabular-nums text-foreground">
                 {findingsLoading ? "—" : openFindingsCount}
               </span>
-              <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+              <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
                 {findingsLoading ? "" : `${findings.length} total`}
               </span>
             </div>
-            <span className="text-[11px] text-slate-500">Open evidence items across runs</span>
+            <span className="text-[11px] text-muted-foreground">Open evidence items across runs</span>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => openWorkspaceTab("pipeline")}
-          onMouseMove={handleSpotlightMove}
-          className="relative overflow-hidden group p-4 text-left transition-colors duration-300 flex flex-col justify-between gap-1.5"
+          className="relative group flex min-w-0 flex-col justify-between gap-1.5 bg-card p-4 text-left transition-colors duration-200 hover:bg-muted focus-visible:outline-offset-[-2px]"
         >
           <HoverTileOverlay accent="emerald" />
           <div className="relative z-10 flex flex-col justify-between gap-1.5 h-full w-full">
-            <span className="text-xs font-medium text-slate-500 group-hover:text-emerald-700 transition-colors">
+            <span className="text-xs font-medium text-muted-foreground group-hover:text-emerald-700 transition-colors">
               Pipeline Checks
             </span>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xl font-semibold font-mono tabular-nums text-slate-900">
+              <span className="text-xl font-semibold font-mono tabular-nums text-foreground">
                 {pipelineLoading ? "—" : `${passedPipelineCount}/${pipelineRuns.length}`}
               </span>
               <span className="text-[11px] font-mono text-emerald-700">passed</span>
             </div>
-            <span className="text-[11px] text-slate-500">SAST, secrets, dependencies, config</span>
+            <span className="text-[11px] text-muted-foreground">SAST, secrets, dependencies, config</span>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setWorkspaceTab("assessment")}
-          onMouseMove={handleSpotlightMove}
-          className="relative overflow-hidden group p-4 text-left transition-colors duration-300 flex flex-col justify-between gap-1.5"
+          className="relative group flex min-w-0 flex-col justify-between gap-1.5 bg-card p-4 text-left transition-colors duration-200 hover:bg-muted focus-visible:outline-offset-[-2px]"
         >
           <HoverTileOverlay accent="rose" />
           <div className="relative z-10 flex flex-col justify-between gap-1.5 h-full w-full">
-            <span className="text-xs font-medium text-slate-500 group-hover:text-rose-700 transition-colors">
+            <span className="text-xs font-medium text-muted-foreground group-hover:text-rose-700 transition-colors">
               Report Severity Mentions
             </span>
             <div className="flex items-baseline gap-2 font-mono text-sm font-semibold tabular-nums">
-              <span className="text-red-600">{audit?.counts?.Critical ?? 0}C</span>
+              <span className="text-critical-foreground">{audit?.counts?.Critical ?? 0}C</span>
               <span className="text-slate-300">·</span>
-              <span className="text-amber-600">{audit?.counts?.High ?? 0}H</span>
+              <span className="text-warning-foreground">{audit?.counts?.High ?? 0}H</span>
               <span className="text-slate-300">·</span>
-              <span className="text-blue-600">{audit?.counts?.Medium ?? 0}M</span>
+              <span className="text-primary">{audit?.counts?.Medium ?? 0}M</span>
               <span className="text-slate-300">·</span>
-              <span className="text-slate-600">{audit?.counts?.Low ?? 0}L</span>
+              <span className="text-muted-foreground">{audit?.counts?.Low ?? 0}L</span>
             </div>
-            <span className="text-[11px] text-slate-500">Text mentions, not verified counts</span>
+            <span className="text-[11px] text-muted-foreground">Text mentions, not verified counts</span>
           </div>
         </button>
       </section>
@@ -670,13 +666,13 @@ export default function DevSecOpsPage() {
               aria-current={active ? "true" : undefined}
               className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                 active
-                  ? "border-blue-600 text-slate-900 font-semibold"
-                  : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                  ? "border-primary text-foreground font-semibold"
+                  : "border-transparent text-muted-foreground hover:text-foreground hover:border-slate-300"
               }`}
             >
               <span>{tab.label}</span>
               {tab.count !== null && (
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-600 tabular-nums">
+                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono font-medium text-muted-foreground tabular-nums">
                   {tab.count}
                 </span>
               )}
@@ -687,44 +683,44 @@ export default function DevSecOpsPage() {
 
       {workspaceTab === "assessment" && (
         <>
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        <HoverCard accent="blue" className="lg:col-span-8">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+        <HoverCard accent="blue" className="xl:col-span-8">
           <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Configure Assessment</h2>
-              <p className="text-xs text-slate-500">Define target scope, reconnaissance depth, and execution policy</p>
+              <h2 className="text-sm font-semibold text-foreground">Configure Assessment</h2>
+              <p className="text-xs text-muted-foreground">Define target scope, reconnaissance depth, and execution policy</p>
             </div>
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-500">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-muted-foreground">
               8-stage scanner
             </span>
           </div>
 
           <form onSubmit={handleLaunch} className="space-y-5 p-5">
             <div>
-              <label htmlFor="audit-target" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Target domain, IP, or URL <span className="text-red-600">*</span>
+              <label htmlFor="audit-target" className="mb-1.5 block text-xs font-semibold text-foreground">
+                Target domain, IP, or URL <span className="text-critical-foreground">*</span>
               </label>
               <div className="relative">
-                <Globe className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Globe className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   type="text"
                   id="audit-target"
                   value={target}
                   onChange={(e) => setTarget(e.target.value)}
                   placeholder="https://app.example.com"
-                  className="w-full rounded-md border border-slate-300 bg-white py-2.5 pl-9 pr-3.5 text-sm font-mono text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 disabled:bg-slate-50 disabled:text-slate-500 transition-colors"
+                  className="ds-input w-full pl-9 font-mono placeholder:font-sans"
                   disabled={isRunning}
                   required
                   aria-describedby="audit-target-hint"
                 />
               </div>
-              <div id="audit-target-hint" className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+              <div id="audit-target-hint" className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span className="mr-1">Active checks:</span>
                 {["Soft-404 Filter", "JS Secret Mining", "LFI & Time-Blind SQLi", "Sitemap Crawl", "TLS/X.509"].map(
                   (cap) => (
                     <span
                       key={cap}
-                      className="inline-flex items-center rounded border border-border bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                      className="inline-flex items-center rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
                     >
                       {cap}
                     </span>
@@ -734,8 +730,8 @@ export default function DevSecOpsPage() {
             </div>
 
             <fieldset disabled={isRunning} className="min-w-0">
-              <legend className="mb-2 block text-xs font-semibold text-slate-700">Scanning depth profile</legend>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <legend className="mb-2 block text-xs font-semibold text-foreground">Scanning depth profile</legend>
+              <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-3">
                 {[
                   {
                     value: "standard" as const,
@@ -762,8 +758,8 @@ export default function DevSecOpsPage() {
                       key={opt.value}
                       className={`flex min-w-0 flex-col gap-1.5 rounded-md border p-3.5 transition-colors ${
                         selected
-                          ? "border-blue-600 bg-blue-50/40 ring-1 ring-blue-600/20"
-                          : "border-border bg-white hover:border-slate-300 hover:bg-slate-50/60"
+                          ? "border-primary bg-blue-50/40 ring-1 ring-blue-600/20"
+                          : "border-border bg-card hover:border-slate-300 hover:bg-background/60"
                       } ${isRunning ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
                     >
                       <span className="flex items-center justify-between gap-2">
@@ -773,7 +769,7 @@ export default function DevSecOpsPage() {
                           value={opt.value}
                           checked={selected}
                           onChange={() => setScanDepth(opt.value)}
-                          className="h-3.5 w-3.5 shrink-0 accent-blue-600"
+                          className="h-3.5 w-3.5 shrink-0 accent-primary"
                         />
                         <span
                           className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
@@ -781,15 +777,15 @@ export default function DevSecOpsPage() {
                               ? "bg-blue-100 text-blue-800"
                               : opt.value === "aggressive"
                               ? "bg-red-50 text-red-700 border border-red-200"
-                              : "bg-slate-100 text-slate-600"
+                              : "bg-muted text-muted-foreground"
                           }`}
                         >
                           {opt.badge}
                         </span>
                       </span>
                       <span className="min-w-0 mt-0.5">
-                        <span className="block text-xs font-semibold text-slate-900">{opt.label}</span>
-                        <span className="mt-1 block text-[11px] leading-relaxed text-slate-500">{opt.description}</span>
+                        <span className="block text-xs font-semibold text-foreground">{opt.label}</span>
+                        <span className="mt-1 block text-[11px] leading-relaxed text-muted-foreground">{opt.description}</span>
                       </span>
                     </label>
                   );
@@ -799,7 +795,7 @@ export default function DevSecOpsPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
               <fieldset disabled={isRunning} className="md:col-span-8">
-                <legend className="mb-2 block text-xs font-semibold text-slate-700">Assessment mode</legend>
+                <legend className="mb-2 block text-xs font-semibold text-foreground">Assessment mode</legend>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {[
                     { value: "guided" as const, label: "Guided assessment", description: "Review and advance one stage at a time." },
@@ -811,8 +807,8 @@ export default function DevSecOpsPage() {
                         key={option.value}
                         className={`flex items-start gap-2.5 rounded-md border p-3 transition-colors ${
                           selected
-                            ? "border-blue-600 bg-blue-50/40 ring-1 ring-blue-600/20"
-                            : "border-border bg-white hover:border-slate-300 hover:bg-slate-50/60"
+                            ? "border-primary bg-blue-50/40 ring-1 ring-blue-600/20"
+                            : "border-border bg-card hover:border-slate-300 hover:bg-background/60"
                         } ${isRunning ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
                       >
                         <input
@@ -821,11 +817,11 @@ export default function DevSecOpsPage() {
                           value={option.value}
                           checked={selected}
                           onChange={() => setMode(option.value)}
-                          className="mt-0.5 h-3.5 w-3.5 accent-blue-600"
+                          className="mt-0.5 h-3.5 w-3.5 accent-primary"
                         />
                         <span>
-                          <span className="block text-xs font-semibold text-slate-900">{option.label}</span>
-                          <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                          <span className="block text-xs font-semibold text-foreground">{option.label}</span>
+                          <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
                             {option.description}
                           </span>
                         </span>
@@ -836,7 +832,7 @@ export default function DevSecOpsPage() {
               </fieldset>
 
               <div className="md:col-span-4">
-                <label htmlFor="audit-provider" className="mb-2 block text-xs font-semibold text-slate-700">
+                <label htmlFor="audit-provider" className="mb-2 block text-xs font-semibold text-foreground">
                   Analysis provider
                 </label>
                 <select
@@ -844,19 +840,19 @@ export default function DevSecOpsPage() {
                   value={provider}
                   onChange={(e) => setProvider(e.target.value)}
                   disabled={isRunning}
-                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-xs font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 disabled:bg-slate-50 disabled:text-slate-500"
+                  className="ds-input w-full"
                 >
                   <option value="gemini">Google Gemini (Auto-Failover)</option>
                   <option value="grok">xAI Grok</option>
                   <option value="openai">OpenAI</option>
                 </select>
-                <p className="mt-1.5 text-[11px] text-slate-500">Synthesis model for report generation.</p>
+                <p className="mt-1.5 text-[11px] text-muted-foreground">Synthesis model for report generation.</p>
               </div>
             </div>
 
             <label
-              className={`flex items-start gap-2.5 rounded-md border border-border bg-slate-50 px-3.5 py-3 transition-colors ${
-                isRunning ? "opacity-60" : "cursor-pointer hover:bg-slate-100/70"
+              className={`flex items-start gap-2.5 rounded-md border border-border bg-background px-3.5 py-3 transition-colors ${
+                isRunning ? "opacity-60" : "cursor-pointer hover:bg-muted/70"
               }`}
             >
               <input
@@ -864,11 +860,11 @@ export default function DevSecOpsPage() {
                 checked={authorized}
                 onChange={(e) => setAuthorized(e.target.checked)}
                 disabled={isRunning}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
                 required
               />
-              <span className="text-xs leading-relaxed text-slate-600">
-                <span className="font-semibold text-slate-900">I have authorization to test this target.</span> Active
+              <span className="text-xs leading-relaxed text-muted-foreground">
+                <span className="font-semibold text-foreground">I have authorization to test this target.</span> Active
                 probes generate live HTTP/network requests and safe intrusion-detection payloads.
               </span>
             </label>
@@ -878,7 +874,7 @@ export default function DevSecOpsPage() {
                 <button
                   type="submit"
                   disabled={loading || isRunning || !target.trim()}
-                  className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ds-button ds-button-primary"
                 >
                   {loading || isRunning ? (
                     <>
@@ -894,38 +890,38 @@ export default function DevSecOpsPage() {
                   )}
                 </button>
               </div>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-muted-foreground">
                 {mode === "guided" ? "Pauses after each stage for review" : "Runs all stages consecutively"}
               </span>
             </div>
           </form>
         </HoverCard>
 
-        <HoverCard as="aside" accent="cyan" className="lg:col-span-4" ariaLabel="Assessment overview">
+        <HoverCard as="aside" accent="cyan" className="xl:col-span-4" ariaLabel="Assessment overview">
           <div className="px-5 py-3.5 border-b border-border">
-            <h2 className="text-sm font-semibold text-slate-900">Assessment Overview</h2>
-            <p className="text-xs text-slate-500">Current session status and parameters</p>
+            <h2 className="text-sm font-semibold text-foreground">Assessment Overview</h2>
+            <p className="text-xs text-muted-foreground">Current session status and parameters</p>
           </div>
 
           <div className="p-5 space-y-4">
-            <div className="rounded-md border border-border bg-slate-50/70 p-3.5">
+            <div className="rounded-md border border-border bg-background/70 p-3.5">
               <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="font-medium text-slate-600">Stage progress</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-900">
+                <span className="font-medium text-muted-foreground">Stage progress</span>
+                <span className="font-mono font-semibold tabular-nums text-foreground">
                   {audit ? audit.completed : "—"} / {stageTotal}
                 </span>
               </div>
               <div
-                className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-200"
+                className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-border"
                 role="progressbar"
                 aria-label="Assessment stage progress"
                 aria-valuemin={0}
                 aria-valuemax={stageTotal}
                 aria-valuenow={audit ? audit.completed : undefined}
               >
-                <div className="h-full rounded-full bg-blue-600 transition-all duration-300" style={{ width: `${stagePct}%` }} />
+                <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${stagePct}%` }} />
               </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
                 {!audit
                   ? connectionError
                     ? "Assessment status unavailable."
@@ -938,35 +934,35 @@ export default function DevSecOpsPage() {
 
             <dl className="divide-y divide-border text-xs">
               <div className="flex items-center justify-between gap-4 py-2.5 first:pt-0">
-                <dt className="text-slate-500">Status</dt>
-                <dd className="font-semibold capitalize text-slate-900">
+                <dt className="text-muted-foreground">Status</dt>
+                <dd className="font-semibold capitalize text-foreground">
                   {audit?.status || (connectionError ? "Unavailable" : "Connecting")}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-2.5">
-                <dt className="text-slate-500">Scan depth</dt>
-                <dd className="font-mono font-semibold uppercase text-slate-900">{audit?.scan_depth || scanDepth}</dd>
+                <dt className="text-muted-foreground">Scan depth</dt>
+                <dd className="font-mono font-semibold uppercase text-foreground">{audit?.scan_depth || scanDepth}</dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-2.5">
-                <dt className="text-slate-500">Critical / High mentions</dt>
-                <dd className="font-mono font-semibold tabular-nums text-slate-900">
+                <dt className="text-muted-foreground">Critical / High mentions</dt>
+                <dd className="font-mono font-semibold tabular-nums text-foreground">
                   {audit ? (audit.counts?.Critical || 0) + (audit.counts?.High || 0) : "—"}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-2.5">
-                <dt className="text-slate-500">Last started</dt>
-                <dd className="font-mono text-slate-700">{audit ? audit.started || "None" : "—"}</dd>
+                <dt className="text-muted-foreground">Last started</dt>
+                <dd className="font-mono text-foreground">{audit ? audit.started || "None" : "—"}</dd>
               </div>
               {audit?.target && (
                 <div className="flex items-start justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-slate-500">Target</dt>
-                  <dd className="break-all text-right font-mono font-medium text-slate-900">{audit.target}</dd>
+                  <dt className="shrink-0 text-muted-foreground">Target</dt>
+                  <dd className="break-all text-right font-mono font-medium text-foreground">{audit.target}</dd>
                 </div>
               )}
             </dl>
 
-            <p className="flex items-start gap-2 rounded-md border border-border bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-600">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+            <p className="flex items-start gap-2 rounded-md border border-border bg-background px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span>Severity mentions count occurrences in report text, not verified vulnerability counts.</span>
             </p>
           </div>
@@ -978,7 +974,7 @@ export default function DevSecOpsPage() {
           <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 id="pipeline-title" className="text-sm font-semibold text-slate-900">
+                <h2 id="pipeline-title" className="text-sm font-semibold text-foreground">
                   Assessment Pipeline
                 </h2>
                 <span
@@ -989,15 +985,15 @@ export default function DevSecOpsPage() {
                       ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                       : audit.status === "failed"
                       ? "border-red-200 bg-red-50 text-red-700"
-                      : "border-border bg-slate-50 text-slate-600"
+                      : "border-border bg-background text-muted-foreground"
                   }`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${statusDotColor}`} />
                   {audit.status === "complete" && audit.completed < stageTotal ? "Stage complete" : audit.status}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Target: <span className="font-mono text-slate-800 break-all">{audit.target}</span>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Target: <span className="font-mono text-foreground break-all">{audit.target}</span>
               </p>
             </div>
 
@@ -1009,7 +1005,7 @@ export default function DevSecOpsPage() {
                       type="button"
                       onClick={handleNextStage}
                       disabled={actionLoading}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors disabled:opacity-50"
+                      className="ds-button ds-button-secondary"
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
                       Next stage ({audit.completed + 1})
@@ -1018,7 +1014,7 @@ export default function DevSecOpsPage() {
                       type="button"
                       onClick={handleRunAll}
                       disabled={actionLoading}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
+                      className="ds-button ds-button-primary"
                     >
                       <Play className="h-3.5 w-3.5" />
                       Run all remaining
@@ -1047,7 +1043,7 @@ export default function DevSecOpsPage() {
                         ? "border-emerald-200 bg-emerald-50/40"
                         : isCurrent
                         ? "border-blue-500 bg-blue-50/40"
-                        : "border-border bg-white"
+                        : "border-border bg-card"
                     }`}
                   >
                     <span
@@ -1056,7 +1052,7 @@ export default function DevSecOpsPage() {
                           ? "bg-emerald-100 text-emerald-700"
                           : isCurrent
                           ? "bg-blue-100 text-blue-700"
-                          : "bg-slate-100 text-slate-500"
+                          : "bg-muted text-muted-foreground"
                       }`}
                     >
                       {isDone ? (
@@ -1068,10 +1064,10 @@ export default function DevSecOpsPage() {
                       )}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-mono uppercase tracking-wide text-slate-500">
+                      <p className="text-[10px] font-mono uppercase tracking-wide text-muted-foreground">
                         Stage {idx + 1} · {isDone ? "Done" : isCurrent ? "Running" : "Queued"}
                       </p>
-                      <p className="mt-0.5 break-words text-xs font-semibold leading-4 text-slate-900">{item.title}</p>
+                      <p className="mt-0.5 break-words text-xs font-semibold leading-4 text-foreground">{item.title}</p>
                     </div>
                   </li>
                 );
@@ -1080,41 +1076,41 @@ export default function DevSecOpsPage() {
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <section
-                className="min-w-0 overflow-hidden rounded-md border border-border bg-white"
+                className="min-w-0 overflow-hidden rounded-md border border-border bg-card"
                 aria-labelledby="pipeline-activity-title"
               >
-                <div className="border-b border-border bg-slate-50/70 px-4 py-2.5 flex items-center justify-between">
-                  <h3 id="pipeline-activity-title" className="text-xs font-semibold text-slate-900">
+                <div className="border-b border-border bg-background/70 px-4 py-2.5 flex items-center justify-between">
+                  <h3 id="pipeline-activity-title" className="text-xs font-semibold text-foreground">
                     Execution Activity Log
                   </h3>
-                  <span className="text-[11px] font-mono text-slate-500">{audit.events?.length ?? 0} events</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">{audit.events?.length ?? 0} events</span>
                 </div>
                 <div className="max-h-64 overflow-y-auto px-4" tabIndex={0} aria-label="Assessment activity log">
                   {audit.events && audit.events.length > 0 ? (
                     <ol className="divide-y divide-slate-100">
                       {audit.events.map((evt, idx) => (
                         <li key={idx} className="flex items-start gap-2.5 py-2.5 text-xs">
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />
-                          <span className="min-w-0 flex-1 break-words leading-relaxed text-slate-700">{evt.label}</span>
-                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-400">{evt.time}</span>
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                          <span className="min-w-0 flex-1 break-words leading-relaxed text-foreground">{evt.label}</span>
+                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{evt.time}</span>
                         </li>
                       ))}
                     </ol>
                   ) : (
-                    <p className="py-6 text-center text-xs text-slate-500">Waiting for initial stage output.</p>
+                    <p className="py-6 text-center text-xs text-muted-foreground">Waiting for initial stage output.</p>
                   )}
                 </div>
               </section>
 
               <section
-                className="min-w-0 overflow-hidden rounded-md border border-border bg-white"
+                className="min-w-0 overflow-hidden rounded-md border border-border bg-card"
                 aria-labelledby="pipeline-tools-title"
               >
-                <div className="border-b border-border bg-slate-50/70 px-4 py-2.5 flex items-center justify-between">
-                  <h3 id="pipeline-tools-title" className="text-xs font-semibold text-slate-900">
+                <div className="border-b border-border bg-background/70 px-4 py-2.5 flex items-center justify-between">
+                  <h3 id="pipeline-tools-title" className="text-xs font-semibold text-foreground">
                     Scanner Modules
                   </h3>
-                  <span className="text-[11px] font-mono text-slate-500">{audit.tools?.length ?? 0} modules</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">{audit.tools?.length ?? 0} modules</span>
                 </div>
                 <div className="max-h-64 overflow-y-auto px-4" tabIndex={0} aria-label="Security tool list">
                   {audit.tools?.length ? (
@@ -1125,8 +1121,8 @@ export default function DevSecOpsPage() {
                         return (
                           <li key={idx} className="flex items-start justify-between gap-3 py-2.5">
                             <div className="min-w-0">
-                              <p className="break-words text-xs font-semibold text-slate-800">{tool.title}</p>
-                              <p className="mt-0.5 break-words text-[11px] leading-relaxed text-slate-500">
+                              <p className="break-words text-xs font-semibold text-foreground">{tool.title}</p>
+                              <p className="mt-0.5 break-words text-[11px] leading-relaxed text-muted-foreground">
                                 {tool.detail}
                               </p>
                             </div>
@@ -1136,7 +1132,7 @@ export default function DevSecOpsPage() {
                                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                                   : active
                                   ? "border-blue-200 bg-blue-50 text-blue-700"
-                                  : "border-border bg-slate-50 text-slate-500"
+                                  : "border-border bg-background text-muted-foreground"
                               }`}
                             >
                               {done ? "Complete" : active ? "Running" : "Queued"}
@@ -1146,7 +1142,7 @@ export default function DevSecOpsPage() {
                       })}
                     </ul>
                   ) : (
-                    <p className="py-6 text-center text-xs text-slate-500">No scanner module metadata available.</p>
+                    <p className="py-6 text-center text-xs text-muted-foreground">No scanner module metadata available.</p>
                   )}
                 </div>
               </section>
@@ -1159,40 +1155,39 @@ export default function DevSecOpsPage() {
         <HoverCard accent="violet">
           <div className="px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Assessment Report & Findings Desk</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-sm font-semibold text-foreground">Assessment Report & Findings Desk</h2>
+              <p className="text-xs text-muted-foreground">
                 Structured output categorized by reconnaissance domain, CVSS severity mentions, and remediation steps
               </p>
             </div>
             <button
               type="button"
               onClick={downloadReport}
-              className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-md border border-border bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors"
+              className="ds-button ds-button-secondary self-start sm:self-auto"
             >
-              <Download className="h-3.5 w-3.5 text-slate-500" />
+              <Download className="h-3.5 w-3.5 text-muted-foreground" />
               Download Report (.md)
             </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border border-b border-border bg-slate-50/40">
+          <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border border-b border-border bg-background/40">
             {[
               { label: "Critical", count: audit.counts?.Critical || 0, text: "text-red-700", bar: "bg-red-600", accent: "rose" as const },
               { label: "High", count: audit.counts?.High || 0, text: "text-amber-700", bar: "bg-amber-500", accent: "amber" as const },
-              { label: "Medium", count: audit.counts?.Medium || 0, text: "text-blue-700", bar: "bg-blue-600", accent: "blue" as const },
-              { label: "Low", count: audit.counts?.Low || 0, text: "text-slate-700", bar: "bg-slate-400", accent: "indigo" as const },
+              { label: "Medium", count: audit.counts?.Medium || 0, text: "text-blue-700", bar: "bg-primary", accent: "blue" as const },
+              { label: "Low", count: audit.counts?.Low || 0, text: "text-foreground", bar: "bg-slate-400", accent: "indigo" as const },
             ].map((item) => (
               <div
                 key={item.label}
-                onMouseMove={handleSpotlightMove}
                 className="relative overflow-hidden group px-5 py-3.5"
               >
                 <HoverTileOverlay accent={item.accent} />
                 <div className="relative z-10 space-y-1.5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{item.label}</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{item.label}</span>
                     <span className={`text-lg font-semibold font-mono tabular-nums ${item.text}`}>{item.count}</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-200/70 overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-border/70 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${item.bar}`}
                       style={{ width: `${Math.min(100, (item.count / maxRiskCount) * 100)}%` }}
@@ -1213,13 +1208,14 @@ export default function DevSecOpsPage() {
                   key={idx}
                   type="button"
                   onClick={() => setActiveTab(sec.title)}
+                  aria-pressed={isSelected}
                   className={`inline-flex items-center gap-1.5 px-3 py-3 text-xs font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap ${
                     isSelected
-                      ? "border-blue-600 text-slate-900 font-semibold"
-                      : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+                      ? "border-primary text-foreground font-semibold"
+                      : "border-transparent text-muted-foreground hover:text-foreground hover:border-slate-300"
                   }`}
                 >
-                  <span className={isSelected ? "text-blue-600" : "text-slate-400"}>{getTabIcon(sec.title)}</span>
+                  <span className={isSelected ? "text-primary" : "text-muted-foreground"}>{getTabIcon(sec.title)}</span>
                   <span>{sec.title}</span>
                 </button>
               );
@@ -1227,7 +1223,7 @@ export default function DevSecOpsPage() {
           </div>
 
           <div className="p-5 space-y-5">
-            <div className="rounded-md border border-border bg-white p-4 sm:p-5">
+            <div className="rounded-md border border-border bg-card p-4 sm:p-5">
               <MarkdownReport
                 content={
                   reportSections.find((s) => s.title === activeTab)?.content ||
@@ -1240,22 +1236,22 @@ export default function DevSecOpsPage() {
             {audit.reports && Object.keys(audit.reports).length > 0 && (
               <div className="pt-4 border-t border-border space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-slate-500" />
+                  <span className="font-semibold text-foreground flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-muted-foreground" />
                     Completed Stage Logs
                   </span>
-                  <span className="font-mono text-[11px] text-slate-500">
+                  <span className="font-mono text-[11px] text-muted-foreground">
                     {Object.keys(audit.reports).length} stages
                   </span>
                 </div>
                 <div className="divide-y divide-border rounded-md border border-border overflow-hidden">
                   {Object.entries(audit.reports).map(([stageName, stageContent], idx) => (
-                    <details key={idx} className="bg-white group/stage">
-                      <summary className="px-4 py-2.5 text-xs font-medium text-slate-800 cursor-pointer flex items-center justify-between hover:bg-slate-50/70 transition-colors list-none [&::-webkit-details-marker]:hidden">
+                    <details key={idx} className="bg-card group/stage">
+                      <summary className="px-4 py-2.5 text-xs font-medium text-foreground cursor-pointer flex items-center justify-between hover:bg-background/70 transition-colors list-none [&::-webkit-details-marker]:hidden">
                         <span>{stripEmojis(stageName)}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-open/stage:rotate-90 transition-transform" />
+                        <ChevronRight className="w-3.5 h-3.5 text-muted-foreground group-open/stage:rotate-90 transition-transform" />
                       </summary>
-                      <div className="px-4 pb-4 pt-2 border-t border-border bg-slate-50/40 max-h-96 overflow-y-auto">
+                      <div className="px-4 pb-4 pt-2 border-t border-border bg-background/40 max-h-96 overflow-y-auto">
                         <MarkdownReport content={stageContent} compact />
                       </div>
                     </details>
@@ -1266,11 +1262,11 @@ export default function DevSecOpsPage() {
           </div>
         </HoverCard>
       ) : (
-        <HoverCard accent="blue" className="border-dashed bg-slate-50/40 px-6 py-10 text-center">
+        <HoverCard accent="blue" className="border-dashed bg-background/40 px-6 py-10 text-center">
           <div className="space-y-2">
-            <Lock className="w-5 h-5 text-slate-400 mx-auto" />
-            <h3 className="text-sm font-semibold text-slate-900">No Assessment Report Generated</h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <Lock className="w-5 h-5 text-muted-foreground mx-auto" />
+            <h3 className="text-sm font-semibold text-foreground">No Assessment Report Generated</h3>
+            <p className="text-xs text-muted-foreground max-w-md mx-auto">
               Configure an authorized target URL or domain above and launch an assessment to populate stage telemetry and
               executive findings.
             </p>

@@ -75,32 +75,32 @@ export function Topbar() {
   };
 
   return (
-    <header className="h-14 bg-surface flex items-center justify-between px-3 sm:px-6 shrink-0 gap-3">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-2 bg-card px-control sm:gap-3 sm:px-panel xl:px-section">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0 text-sm">
-        <span className="hidden sm:inline text-xs font-medium text-muted truncate">{meta.section}</span>
-        <ChevronRight className="hidden sm:inline w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-        <span className="font-semibold text-foreground truncate">{meta.title}</span>
+        <span className="hidden truncate text-xs font-medium text-muted-foreground sm:inline">{meta.section}</span>
+        <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground sm:inline" aria-hidden="true" />
+        <span className="truncate font-bold text-foreground">{meta.title}</span>
       </nav>
 
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <Link
           href="/alerts"
           aria-label="View alert center"
           title="Alert Center"
-          className="relative inline-flex items-center justify-center w-9 h-9 rounded-md text-muted hover:text-foreground hover:bg-slate-100 transition-colors"
+          className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Bell className="w-4 h-4" aria-hidden="true" />
         </Link>
 
-        <div className="flex items-center gap-2 border-l border-border pl-3">
+        <div className="flex items-center gap-1 border-l border-border pl-1.5 sm:gap-2 sm:pl-3">
           <Link
             href="/settings"
             aria-label={`Account settings for ${userName}`}
-            className="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-slate-100 transition-colors"
+            className="flex min-h-9 items-center gap-2 rounded-lg px-1.5 transition-colors hover:bg-muted"
           >
             <div
               aria-hidden="true"
-              className="w-7 h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-semibold text-xs"
+              className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/5 text-xs font-bold text-primary"
             >
               {getUserInitials(userName)}
             </div>
@@ -114,7 +114,7 @@ export function Topbar() {
             onClick={handleLogout}
             aria-label="Sign out"
             title="Sign out"
-            className="inline-flex items-center justify-center w-8 h-8 text-muted hover:text-red-700 rounded-md hover:bg-red-50 transition-colors"
+            className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-critical-foreground"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
           </button>

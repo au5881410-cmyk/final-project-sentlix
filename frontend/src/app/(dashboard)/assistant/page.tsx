@@ -36,12 +36,6 @@ export default function AssistantPage() {
     messagesRef.current = messages;
   }, [messages]);
 
-  const handleCardMouseMove = (e: React.MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
-  };
-
   useEffect(() => {
     fetch(`${API_URL}/api/assistant/status`)
       .then(res => res.json())
@@ -55,7 +49,8 @@ export default function AssistantPage() {
   }, []);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    messagesEndRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
   };
 
   useEffect(() => {
@@ -168,8 +163,8 @@ export default function AssistantPage() {
             key={`${keyPrefix}-code-${idx}`}
             className={`px-1.5 py-0.5 mx-0.5 rounded font-mono text-[12px] border ${
               isUser
-                ? "bg-white/15 text-white border-white/20"
-                : "bg-slate-100 text-indigo-700 border-slate-200/80"
+                ? "bg-card/15 text-white border-white/20"
+                : "bg-muted text-indigo-700 border-border/80"
             }`}
           >
             {inner}
@@ -181,7 +176,7 @@ export default function AssistantPage() {
         return (
           <strong
             key={`${keyPrefix}-bold-${idx}`}
-            className={`font-semibold ${isUser ? "text-white" : "text-gray-900"}`}
+            className={`font-semibold ${isUser ? "text-white" : "text-foreground"}`}
           >
             {inner}
           </strong>
@@ -205,7 +200,7 @@ export default function AssistantPage() {
           <span
             key={`${keyPrefix}-badge-${idx}`}
             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wide border ${
-              badgeStyles[val] || "bg-gray-100 text-gray-700 border-gray-200"
+              badgeStyles[val] || "bg-muted text-foreground border-border"
             }`}
           >
             {token.trim()}
@@ -269,7 +264,7 @@ export default function AssistantPage() {
         elements.push(
           <hr
             key={`hr-${blockIdx}-${i}`}
-            className={`my-4 border-t ${isUser ? "border-white/20" : "border-gray-200"}`}
+            className={`my-4 border-t ${isUser ? "border-white/20" : "border-border"}`}
           />
         );
         i++;
@@ -291,26 +286,27 @@ export default function AssistantPage() {
         elements.push(
           <div
             key={`tbl-${blockIdx}-${i}`}
-            className="my-3.5 overflow-x-auto rounded-xl border border-gray-200 shadow-2xs bg-white"
+            className="my-3.5 overflow-x-auto rounded-xl border border-border bg-card"
           >
             <table className="w-full text-left border-collapse text-xs md:text-[13px]">
               <thead>
-                <tr className="bg-slate-50/90 border-b border-gray-200 text-gray-700">
+                <tr className="bg-background/90 border-b border-border text-foreground">
                   {headers.map((h, hIdx) => (
                     <th
                       key={`th-${hIdx}`}
-                      className="py-2.5 px-3.5 font-semibold tracking-tight text-gray-800 whitespace-nowrap"
+                      scope="col"
+                      className="py-2.5 px-3.5 font-semibold tracking-tight text-foreground whitespace-nowrap"
                     >
                       {renderInlineContent(h, `th-${blockIdx}-${i}-${hIdx}`, false)}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-border">
                 {rows.map((row, rIdx) => (
                   <tr
                     key={`tr-${rIdx}`}
-                    className="hover:bg-slate-50/60 transition-colors align-top"
+                    className="hover:bg-background/60 transition-colors align-top"
                   >
                     {row.map((cell, cIdx) => {
                       const spanCols =
@@ -321,8 +317,8 @@ export default function AssistantPage() {
                         <td
                           key={`td-${cIdx}`}
                           colSpan={spanCols > 1 ? spanCols : undefined}
-                          className={`py-2.5 px-3.5 text-gray-700 leading-relaxed ${
-                            cIdx === 0 ? "font-medium text-gray-900 whitespace-nowrap" : ""
+                          className={`py-2.5 px-3.5 text-foreground leading-relaxed ${
+                            cIdx === 0 ? "font-medium whitespace-nowrap" : ""
                           }`}
                         >
                           {renderInlineContent(cell, `td-${blockIdx}-${rIdx}-${cIdx}`, false)}
@@ -344,42 +340,42 @@ export default function AssistantPage() {
         const text = headingMatch[2];
         if (level === 1) {
           elements.push(
-            <h1
+            <h2
               key={`h1-${blockIdx}-${i}`}
-              className={`text-lg font-bold mt-4 mb-2 ${isUser ? "text-white" : "text-gray-900"}`}
+              className={`text-lg font-bold mt-4 mb-2 ${isUser ? "text-white" : "text-foreground"}`}
             >
               {renderInlineContent(text, `h1-${blockIdx}-${i}`, isUser)}
-            </h1>
+            </h2>
           );
         } else if (level === 2) {
           elements.push(
-            <h2
+            <h3
               key={`h2-${blockIdx}-${i}`}
               className={`text-[15px] font-bold mt-4 mb-2 pb-1.5 border-b flex items-center gap-2 ${
                 isUser
                   ? "text-white border-white/20"
-                  : "text-slate-900 border-slate-200/80"
+                  : "text-foreground border-border/80"
               }`}
             >
               <span className="w-1.5 h-4 rounded-full bg-primary inline-block shrink-0" />
               <span>{renderInlineContent(text, `h2-${blockIdx}-${i}`, isUser)}</span>
-            </h2>
+            </h3>
           );
         } else if (level === 3) {
           elements.push(
-            <h3
+            <h4
               key={`h3-${blockIdx}-${i}`}
-              className={`text-sm font-bold mt-3 mb-1.5 ${isUser ? "text-white" : "text-gray-900"}`}
+              className={`text-sm font-bold mt-3 mb-1.5 ${isUser ? "text-white" : "text-foreground"}`}
             >
               {renderInlineContent(text, `h3-${blockIdx}-${i}`, isUser)}
-            </h3>
+            </h4>
           );
         } else {
           elements.push(
             <h4
               key={`h4-${blockIdx}-${i}`}
               className={`text-xs font-semibold uppercase tracking-wider mt-2.5 mb-1 ${
-                isUser ? "text-white/90" : "text-gray-700"
+                isUser ? "text-white/90" : "text-foreground"
               }`}
             >
               {renderInlineContent(text, `h4-${blockIdx}-${i}`, isUser)}
@@ -401,7 +397,7 @@ export default function AssistantPage() {
             {items.map((item, idx) => (
               <li
                 key={`li-${idx}`}
-                className={`text-sm leading-relaxed ${isUser ? "text-white" : "text-gray-700"}`}
+                className={`text-sm leading-relaxed ${isUser ? "text-white" : "text-foreground"}`}
               >
                 {renderInlineContent(item, `ul-${blockIdx}-${i}-${idx}`, isUser)}
               </li>
@@ -422,7 +418,7 @@ export default function AssistantPage() {
             {items.map((item, idx) => (
               <li
                 key={`oli-${idx}`}
-                className={`text-sm leading-relaxed ${isUser ? "text-white" : "text-gray-700"}`}
+                className={`text-sm leading-relaxed ${isUser ? "text-white" : "text-foreground"}`}
               >
                 {renderInlineContent(item, `ol-${blockIdx}-${i}-${idx}`, isUser)}
               </li>
@@ -440,7 +436,7 @@ export default function AssistantPage() {
             className={`my-2.5 pl-3.5 py-1 border-l-3 italic text-sm ${
               isUser
                 ? "border-white/50 text-white/90"
-                : "border-primary/60 bg-slate-50/70 text-gray-700 rounded-r-md"
+                : "border-primary/60 bg-background/70 text-foreground rounded-r-md"
             }`}
           >
             {renderInlineContent(quoteText, `bq-${blockIdx}-${i}`, isUser)}
@@ -453,7 +449,7 @@ export default function AssistantPage() {
       elements.push(
         <p
           key={`p-${blockIdx}-${i}`}
-          className={`mb-2 text-sm leading-relaxed ${isUser ? "text-white" : "text-gray-700"}`}
+          className={`mb-2 text-sm leading-relaxed ${isUser ? "text-white" : "text-foreground"}`}
         >
           {renderInlineContent(line, `p-${blockIdx}-${i}`, isUser)}
         </p>
@@ -476,22 +472,22 @@ export default function AssistantPage() {
         return (
           <div
             key={index}
-            className="my-3.5 rounded-xl overflow-hidden border border-gray-800 bg-[#0d1117] text-gray-200 shadow-xs"
+            className="my-3 overflow-hidden rounded-lg border border-border bg-background text-foreground"
           >
-            <div className="flex items-center justify-between px-3.5 py-2 bg-[#161b22] border-b border-gray-800 text-xs font-mono text-gray-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted px-3 py-2 font-mono text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <Terminal className="w-3.5 h-3.5 text-blue-400" />
+                <Terminal className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                 {lang}
               </span>
               <button
                 type="button"
                 onClick={() => copyToClipboard(code, index)}
-                className="flex items-center gap-1 hover:text-white transition-colors"
+                className="flex min-h-6 items-center gap-1 rounded transition-colors duration-200 hover:text-foreground"
               >
                 {copiedIndex === index ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-emerald-400">Copied</span>
+                    <Check className="w-3.5 h-3.5 text-emerald-700" />
+                    <span className="text-emerald-700">Copied</span>
                   </>
                 ) : (
                   <>
@@ -501,7 +497,7 @@ export default function AssistantPage() {
                 )}
               </button>
             </div>
-            <pre className="p-3.5 text-xs md:text-sm font-mono overflow-x-auto leading-relaxed text-emerald-300">
+            <pre className="overflow-x-auto p-3 font-mono text-xs leading-relaxed sm:text-sm">
               <code>{code}</code>
             </pre>
           </div>
@@ -513,40 +509,28 @@ export default function AssistantPage() {
   };
 
   return (
-    <div
-      onMouseMove={handleCardMouseMove}
-      className="relative group flex flex-col h-[calc(100vh-8rem)] max-w-5xl mx-auto bg-surface border border-border hover:border-blue-400/60 rounded-2xl shadow-xs hover:shadow-lg hover:shadow-blue-500/5 transition-all duration-300 overflow-hidden"
-    >
-      <div
-        className="pointer-events-none absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-0"
-        style={{
-          background:
-            "radial-gradient(420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(37, 99, 235, 0.05), transparent 80%)",
-        }}
-      />
-      <div className="absolute top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-transparent via-blue-500 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-center z-20" />
-
-      <div className="relative z-10 px-5 py-4 border-b border-border bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <div className="ds-panel mx-auto flex h-[calc(100dvh-7rem)] min-h-[32rem] min-w-0 max-w-5xl flex-col overflow-hidden">
+      <header className="flex flex-col justify-between gap-3 border-b border-border px-4 py-3 sm:px-5 xl:flex-row xl:items-center">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 bg-primary/10 border border-primary/20 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:-rotate-6 transition-transform duration-300">
+          <div className="w-10 h-10 bg-primary/10 border border-primary/20 rounded-xl flex items-center justify-center shrink-0">
             <Bot className="w-5 h-5 text-primary" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-bold text-foreground">SentinelX AI Copilot</h1>
+              <h1 className="ds-page-heading">SentinelX AI Copilot</h1>
               <span className="text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 whitespace-nowrap">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                 Connected
               </span>
             </div>
-            <p className="text-xs text-muted mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Principal telemetry analysis, MITRE threat correlation & production remediation drafting
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-medium">
+          <div role="group" aria-label="Response format" className="flex flex-wrap items-center rounded-lg border border-border bg-muted p-0.5 text-xs">
             {[
               { id: "deep" as const, label: "Deep Technical" },
               { id: "executive" as const, label: "Executive Brief" },
@@ -556,10 +540,11 @@ export default function AssistantPage() {
                 key={modeOpt.id}
                 type="button"
                 onClick={() => setResponseMode(modeOpt.id)}
-                className={`px-2.5 py-1 rounded-md transition-all whitespace-nowrap ${
+                aria-pressed={responseMode === modeOpt.id}
+                className={`min-h-8 rounded-md px-2.5 whitespace-nowrap transition-colors duration-200 ${
                   responseMode === modeOpt.id
-                    ? "bg-white text-primary font-semibold shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-card text-primary font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {modeOpt.label}
@@ -573,7 +558,7 @@ export default function AssistantPage() {
                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                 : "bg-amber-50 text-amber-800 border-amber-300"
             }`}>
-              <Sparkles className={`w-3.5 h-3.5 ${keyStatus.configured ? "text-emerald-600" : "text-amber-600"}`} />
+              <Sparkles className={`w-3.5 h-3.5 ${keyStatus.configured ? "text-success-foreground" : "text-warning-foreground"}`} />
               <span>
                 {keyStatus.configured
                   ? (keyStatus.provider && keyStatus.provider !== "Local Summary Mode"
@@ -589,53 +574,54 @@ export default function AssistantPage() {
               type="button"
               onClick={handleResetChat}
               disabled={isLoading}
-              title="Reset conversation"
-              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white border border-border hover:bg-slate-50 rounded-lg px-2.5 py-1 transition-all"
+              aria-label="Start a new chat"
+              className="ds-button ds-button-quiet px-2.5 py-1.5 text-xs"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">New Chat</span>
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>New Chat</span>
             </button>
           )}
         </div>
-      </div>
+      </header>
 
-      <div className="relative z-10 px-5 py-2 text-[11px] text-muted border-b border-border bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-4 py-2 text-xs text-muted-foreground sm:px-5">
         <span>Grounded in recorded audit findings, CSPM checks, threat streams, alerts, and CI/CD runs.</span>
-        <span className="hidden sm:inline-flex items-center gap-1 font-medium text-slate-600">
+        <span className="hidden sm:inline-flex items-center gap-1 font-medium text-muted-foreground">
           <Shield className="w-3 h-3 text-primary" /> Telemetry Context Active
         </span>
       </div>
 
-      <div className="relative z-10 flex-1 overflow-y-auto p-5 space-y-5 bg-gray-50/50">
+      <div role="log" aria-label="Conversation" className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-background p-3 sm:p-5">
         {messages.map((msg) => (
-          <div key={msg.id} className={`flex gap-3.5 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
-            <div className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center shadow-xs ${
-              msg.role === "user" ? "bg-gray-800 text-white" : "bg-primary text-white"
+          <div key={msg.id} className={`flex gap-2.5 sm:gap-3.5 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
+            <div aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+              msg.role === "user" ? "bg-muted text-foreground" : "bg-primary text-on-primary"
             }`}>
               {msg.role === "user" ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
             </div>
 
-            <div className={`max-w-[92%] md:max-w-[88%] rounded-2xl px-5 py-4 shadow-xs transition-all duration-200 ${
+            <div className={`min-w-0 max-w-[88%] rounded-xl px-3 py-3 [overflow-wrap:anywhere] sm:px-5 ${
               msg.role === "user"
-                ? "bg-primary text-white rounded-tr-none"
-                : "bg-white border border-gray-200/90 hover:border-blue-300/70 text-gray-800 rounded-tl-none"
+                ? "rounded-tr-none bg-primary text-on-primary"
+                : "rounded-tl-none border border-border bg-card text-card-foreground"
             }`}>
+              <span className="sr-only">{msg.role === "user" ? "You" : "Copilot"}</span>
               {renderMessageContent(msg.content, msg.role === "user")}
               {msg.engine && (
-                <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2 text-[11px] text-muted">
-                  <span className="flex items-center gap-1.5 font-medium text-slate-500">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                     <span>Powered by {msg.engine}</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => copyToClipboard(msg.content, Number(msg.id.replace(/\D/g, "")) || 999)}
-                    className="flex items-center gap-1 text-slate-400 hover:text-slate-700 transition-colors"
+                    className="flex min-h-6 items-center gap-1 rounded transition-colors duration-200 hover:text-foreground"
                   >
                     {copiedIndex === (Number(msg.id.replace(/\D/g, "")) || 999) ? (
                       <>
                         <Check className="w-3 h-3 text-emerald-500" />
-                        <span className="text-emerald-600">Copied</span>
+                        <span className="text-emerald-700">Copied</span>
                       </>
                     ) : (
                       <>
@@ -651,13 +637,13 @@ export default function AssistantPage() {
         ))}
 
         {isLoading && (
-          <div className="flex gap-3.5 flex-row">
-            <div className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center bg-primary text-white">
-              <Bot className="w-4 h-4" />
+          <div className="flex flex-row gap-2.5 sm:gap-3.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
+              <Bot className="w-4 h-4" aria-hidden="true" />
             </div>
-            <div className="bg-white border border-gray-200 rounded-2xl rounded-tl-none px-5 py-3 shadow-xs flex items-center gap-2.5">
-              <Loader2 className="w-4 h-4 text-primary animate-spin" />
-              <span className="text-xs font-medium text-muted">
+            <div className="flex min-w-0 items-center gap-2.5 rounded-xl rounded-tl-none border border-border bg-card px-3 py-3 sm:px-5">
+              <Loader2 className="w-4 h-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
+              <span className="text-xs font-medium text-muted-foreground">
                 Correlating telemetry, attacker indicators & crafting {responseMode} remediation...
               </span>
             </div>
@@ -666,8 +652,8 @@ export default function AssistantPage() {
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="relative z-10 px-4 py-2.5 bg-white border-t border-border flex items-center gap-2 overflow-x-auto text-xs">
-        <span className="text-muted shrink-0 flex items-center gap-1 font-medium">
+      <div className="px-4 py-2.5 bg-card border-t border-border flex items-center gap-2 overflow-x-auto text-xs">
+        <span className="text-muted-foreground shrink-0 flex items-center gap-1 font-medium">
           <Sparkles className="w-3.5 h-3.5 text-primary" /> Playbooks:
         </span>
         {quickPrompts.map((qp, idx) => (
@@ -676,17 +662,18 @@ export default function AssistantPage() {
             type="button"
             onClick={() => void sendPrompt(qp.query)}
             disabled={isLoading}
-            className="shrink-0 px-3 py-1 rounded-full bg-slate-50 hover:bg-blue-50 hover:text-primary hover:border-blue-200 text-gray-700 transition-all border border-gray-200 font-medium"
+            className="ds-button ds-button-quiet shrink-0 px-3 py-1.5"
           >
             {qp.label}
           </button>
         ))}
       </div>
 
-      <div className="relative z-10 p-4 bg-white border-t border-border">
+      <div className="p-4 bg-card border-t border-border">
         <form onSubmit={handleSubmit} className="flex items-end gap-2.5">
           <textarea
             rows={1}
+            aria-label="Message to Copilot"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
@@ -696,15 +683,15 @@ export default function AssistantPage() {
               }
             }}
             placeholder="Ask about active threats, audit observations, or draft Nginx / Terraform / WAF remediations (Shift+Enter for newline)..."
-            className="flex-1 resize-none px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary text-foreground text-sm max-h-32 transition-all"
+            className="ds-input min-w-0 max-h-32 flex-1 self-stretch resize-none py-2.5"
             disabled={isLoading}
           />
           <button
             type="submit"
             disabled={!input.trim() || isLoading}
-            className="bg-primary hover:bg-blue-700 hover:scale-[1.02] text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-all disabled:opacity-50 flex items-center gap-2 shrink-0 shadow-xs"
+            className="ds-button ds-button-primary shrink-0"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-4 h-4" aria-hidden="true" />
             <span>Send</span>
           </button>
         </form>

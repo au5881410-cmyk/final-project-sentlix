@@ -33,7 +33,7 @@ export default function DashboardLayout({
 
   useEffect(() => {
     if (!hasToken) {
-      router.replace("/login");
+      if (!getClientHasToken()) router.replace("/login");
       return;
     }
 
@@ -44,7 +44,7 @@ export default function DashboardLayout({
     return (
       <div className="h-screen w-screen flex flex-col items-center justify-center bg-background text-foreground gap-3">
         <Loader2 className="w-6 h-6 text-primary animate-spin" />
-        <p className="text-xs text-muted font-medium">Redirecting to sign in...</p>
+        <p className="text-xs text-muted-foreground font-medium">Redirecting to sign in...</p>
       </div>
     );
   }
