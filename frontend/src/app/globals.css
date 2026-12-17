@@ -2,7 +2,7 @@
 @import "./design-tokens.css";
 
 @theme static {
-  --color-sidebar: #0f172a;
+  --color-sidebar: #202020;
   --color-success: #16a34a;
   --color-success-foreground: #166534;
   --color-warning: #d97706;
