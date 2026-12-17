@@ -6,6 +6,7 @@ import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const [compact, setCompact] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
@@ -28,8 +29,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
 
-      <div className="hidden w-60 shrink-0 lg:block">
-        <Sidebar />
+      <div className={`hidden shrink-0 lg:block ${compact ? "w-[4.5rem]" : "w-60"}`}>
+        <Sidebar compact={compact} />
       </div>
 
       <dialog
@@ -49,7 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             aria-label="Close navigation menu"
-            className="ml-auto grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="ml-auto grid size-11 shrink-0 place-items-center rounded-lg text-on-primary transition-colors hover:bg-on-primary/10"
             onClick={() => drawer.current?.close()}
           >
             <X className="size-5" aria-hidden="true" />
@@ -65,7 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label="Open navigation menu"
             aria-expanded={menuOpen}
             aria-controls="navigation-drawer"
-            className="ml-3 grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
+            className="ml-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
             onClick={() => {
               drawer.current?.showModal();
               setMenuOpen(true);
@@ -74,13 +75,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
           <div className="min-w-0 flex-1">
-            <Topbar />
+            <Topbar compact={compact} onToggleSidebar={() => setCompact(!compact)} />
           </div>
         </div>
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 overflow-y-auto scroll-py-panel bg-background p-control focus:outline-none sm:p-panel xl:p-section"
+          className="flex-1 overflow-y-auto scroll-py-panel bg-background p-4 focus:outline-none sm:p-6 xl:p-8"
         >
           {children}
         </main>

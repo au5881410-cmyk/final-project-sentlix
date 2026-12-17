@@ -1,5 +1,8 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+import { settingsSections } from "@/components/layout/navigation";
+import { AccountSettings, type UserProfile, type AlertPolicies } from "./AccountSettings";
 import Link from "next/link";
 import { API_URL, apiFetch as fetch, getCachedData, setCachedData } from "@/lib/api";
 import { useCallback, useEffect, useState } from "react";
@@ -7,29 +10,22 @@ import {
   Activity,
   AlertCircle,
   ArrowRight,
-  Bell,
   Check,
   CheckCircle2,
   Cloud,
   Copy,
   Cpu,
-  ExternalLink,
   Eye,
   EyeOff,
   Key,
   Layers,
-  Lock,
   Plus,
   RefreshCw,
-  RotateCcw,
   Search,
-  Settings,
-  Shield,
   Sliders,
   Sparkles,
   Terminal,
   Trash2,
-  User as UserIcon,
   Webhook,
   X,
   XCircle,
@@ -63,21 +59,12 @@ interface MLEngineInfo {
   classifier: string;
 }
 
-interface AlertPolicies {
-  emailCritical: boolean;
-  slackWebhook: boolean;
-  autoAlertIds: boolean;
-  weeklyDigest: boolean;
-  strictCspmDrift: boolean;
-}
-
-interface UserProfile {
-  id: number;
-  name: string;
-  email: string;
-  role: string;
-  created_at?: string | null;
-  active_sessions: number;
+interface SettingsData {
+  integrations: Integration[];
+  ai_config: AIConfig;
+  policies: AlertPolicies;
+  ml_engine?: MLEngineInfo;
+  user: UserProfile;
 }
 
 interface ApiTokenItem {
@@ -90,36 +77,8 @@ interface ApiTokenItem {
   lastUsed: string;
 }
 
-type SettingsTab = "overview" | "ai" | "integrations" | "api" | "profile";
 type IntegrationFilter = "All" | "Connected" | "Disconnected";
 type ResponseMode = "deep" | "executive" | "concise";
-
-const DEFAULT_POLICIES: AlertPolicies = {
-  emailCritical: true,
-  slackWebhook: true,
-  autoAlertIds: true,
-  weeklyDigest: false,
-  strictCspmDrift: true,
-};
-
-const DEFAULT_TOKENS: ApiTokenItem[] = [
-  {
-    id: "tok-1",
-    label: "GitHub Actions CI/CD Runner",
-    prefix: "sx_live_94f8a2••••••••••c71e",
-    scopes: ["ci:scan", "findings:write"],
-    created: "14 days ago",
-    lastUsed: "2 mins ago",
-  },
-  {
-    id: "tok-2",
-    label: "Terraform CSPM State Collector",
-    prefix: "sx_live_31b0e4••••••••••89a2",
-    scopes: ["cspm:read", "cspm:remediate"],
-    created: "30 days ago",
-    lastUsed: "1 hour ago",
-  },
-];
 
 const ALL_TOKEN_SCOPES = ["ci:scan", "findings:write", "threats:write", "cspm:read", "cspm:remediate"];
 const TOKENS_STORAGE_KEY = "sentinelx_api_tokens_v1";
@@ -151,66 +110,16 @@ function formatAiBadgeLabel(aiConfig: AIConfig): string {
   return `${provider} Active`;
 }
 
-function ToggleSwitch({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border-2 transition-colors duration-200 ease-in-out ${
-        checked ? "border-primary bg-primary" : "border-muted-foreground/60 bg-muted"
-      }`}
-    >
-      <span
-        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full transition-[transform,background-color] duration-200 ease-in-out ${
-          checked ? "translate-x-4.5 bg-on-primary" : "translate-x-0.5 bg-muted-foreground"
-        }`}
-      />
-    </button>
-  );
-}
-
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<SettingsTab>("overview");
-  const [integrations, setIntegrations] = useState<Integration[]>([]);
+  const section = useSearchParams().get("section");
+  const activeTab = settingsSections.find(item => item.id === section)?.id ?? "general";
+  const [settings, setSettings] = useState<SettingsData | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [integrationSearch, setIntegrationSearch] = useState("");
   const [integrationFilter, setIntegrationFilter] = useState<IntegrationFilter>("All");
   const [syncingAll, setSyncingAll] = useState(false);
 
-  const [aiConfig, setAiConfig] = useState<AIConfig>({
-    configured: false,
-    key_present: false,
-    masked_key: "Loading...",
-    provider: "Checking...",
-    available_providers: [],
-    engine: "Checking...",
-    model: "gemini-2.5-flash",
-  });
-  const [mlEngine, setMlEngine] = useState<MLEngineInfo>({
-    name: "RF-IDS",
-    version: "1.0.4",
-    accuracy: 94.2,
-    classifier: "Random Forest Classifier Active",
-  });
-  const [userProfile, setUserProfile] = useState<UserProfile>({
-    id: 1,
-    name: "Security Administrator",
-    email: "admin@sentinelx.io",
-    role: "Lead Security Administrator",
-    active_sessions: 1,
-  });
-
-  const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: "success" | "info" | "error" } | null>(null);
 
   const [newAiKey, setNewAiKey] = useState("");
@@ -232,16 +141,12 @@ export default function SettingsPage() {
     timestamp: string;
   } | null>(null);
   const [snippetTab, setSnippetTab] = useState<"curl" | "github">("curl");
-  const [apiTokens, setApiTokens] = useState<ApiTokenItem[]>(DEFAULT_TOKENS);
+  const [apiTokens, setApiTokens] = useState<ApiTokenItem[]>([]);
 
   const [editName, setEditName] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
-  const [prefs, setPrefs] = useState<AlertPolicies>(DEFAULT_POLICIES);
+  const [prefs, setPrefs] = useState<AlertPolicies | null>(null);
   const [savingPrefs, setSavingPrefs] = useState(false);
-
-  const connectedCount = integrations.filter((i) => i.status === "Connected").length;
-  const connectorPct = integrations.length > 0 ? Math.round((connectedCount / integrations.length) * 100) : 0;
-  const enabledPoliciesCount = Object.values(prefs).filter(Boolean).length;
 
   const showToast = useCallback((message: string, type: "success" | "info" | "error" = "success") => {
     setToast({ message, type });
@@ -250,92 +155,87 @@ export default function SettingsPage() {
     }, 4500);
   }, []);
 
-  const applySettingsPayload = useCallback((data: Record<string, unknown>) => {
-    if (Array.isArray(data.integrations)) {
-      setIntegrations(data.integrations as Integration[]);
-    }
-    if (data.ai_config && typeof data.ai_config === "object") {
-      setAiConfig(data.ai_config as AIConfig);
-    }
-    if (data.ml_engine && typeof data.ml_engine === "object") {
-      setMlEngine(data.ml_engine as MLEngineInfo);
-    }
-    if (data.policies && typeof data.policies === "object") {
-      setPrefs(data.policies as AlertPolicies);
-    }
-    if (data.user && typeof data.user === "object") {
-      const u = data.user as UserProfile;
-      setUserProfile(u);
-      setEditName(u.name);
-    }
-  }, []);
-
-  const loadSettings = async () => {
+  const loadSettings = useCallback(async (signal?: AbortSignal) => {
+    setToast(null);
     setLoading(true);
+    setLoadError(false);
     try {
-      const res = await fetch(`${API_URL}/api/settings`);
-      if (res.ok) {
-        const data = await res.json();
-        setCachedData("/api/settings", data);
-        applySettingsPayload(data);
-        showToast("Control plane telemetry refreshed.", "info");
+      const cached = signal && getCachedData<SettingsData>("/api/settings", 30000);
+      const data = cached || await fetch(`${API_URL}/api/settings`, { signal }).then(async response => {
+        if (!response.ok) throw new Error("Settings unavailable");
+        return await response.json() as SettingsData;
+      });
+      if (!data?.user || !data.ai_config || !data.policies || !Array.isArray(data.integrations)) {
+        throw new Error("Incomplete settings");
       }
-    } catch (err) {
-      console.error("Failed to fetch settings:", err);
-      showToast("Failed to refresh settings telemetry.", "error");
+      if (signal?.aborted) return;
+      setSettings(data);
+      setEditName(data.user.name);
+      setPrefs(data.policies);
+      if (!signal) showToast("Settings refreshed.", "info");
+    } catch {
+      if (!signal?.aborted) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
-    let isCancelled = false;
-
-    const loadInitial = async () => {
-      const cached = getCachedData<Record<string, unknown>>("/api/settings");
-      if (cached && !isCancelled) {
-        applySettingsPayload(cached);
-        setLoading(false);
-      }
-
+    const controller = new AbortController();
+    async function initialize() {
+      await loadSettings(controller.signal);
+      if (controller.signal.aborted) return;
       try {
-        if (typeof window !== "undefined") {
-          const savedTokens = localStorage.getItem(TOKENS_STORAGE_KEY);
-          if (savedTokens) {
-            const parsed = JSON.parse(savedTokens);
-            if (Array.isArray(parsed)) setApiTokens(parsed as ApiTokenItem[]);
-          }
-          const savedMode = localStorage.getItem(MODE_STORAGE_KEY);
-          if (savedMode === "deep" || savedMode === "executive" || savedMode === "concise") {
-            setDefaultAssistantMode(savedMode);
-          }
+        const savedMode = localStorage.getItem(MODE_STORAGE_KEY);
+        if (savedMode === "deep" || savedMode === "executive" || savedMode === "concise") {
+          setDefaultAssistantMode(savedMode);
+        }
+        const savedTokens = localStorage.getItem(TOKENS_STORAGE_KEY);
+        if (savedTokens) {
+          const parsed = JSON.parse(savedTokens);
+          if (Array.isArray(parsed)) setApiTokens(parsed);
         }
       } catch {
-        setApiTokens(DEFAULT_TOKENS);
+        showToast("Could not read this browser’s preferences.", "error");
       }
+    }
+    void initialize();
+    return () => controller.abort();
+  }, [loadSettings, showToast]);
 
-      try {
-        const res = await fetch(`${API_URL}/api/settings`);
-        if (!isCancelled && res.ok) {
-          const data = await res.json();
-          setCachedData("/api/settings", data);
-          applySettingsPayload(data);
-        }
-      } catch (err) {
-        console.error("Failed to fetch settings:", err);
-      } finally {
-        if (!isCancelled) setLoading(false);
-      }
-    };
+  useEffect(() => {
+    if (settings) setCachedData("/api/settings", settings);
+  }, [settings]);
 
-    void loadInitial();
-    return () => {
-      isCancelled = true;
-    };
-  }, [applySettingsPayload]);
+  if (!settings || !prefs) {
+    return (
+      <div className="mx-auto max-w-7xl">
+        <h1 className="ds-page-heading">Settings</h1>
+        {loadError ? (
+          <div role="alert" className="ds-panel mt-6 space-y-4 p-8 text-center">
+            <p>We couldn’t load your settings. Check your connection and try again.</p>
+            <button type="button" className="ds-button ds-button-primary" onClick={() => void loadSettings()}>Try again</button>
+          </div>
+        ) : (
+          <div role="status" className="mt-8 grid gap-6 xl:grid-cols-2">
+            <span className="sr-only">Loading settings…</span>
+            <div className="h-96 animate-pulse rounded-xl bg-muted" />
+            <div className="h-96 animate-pulse rounded-xl bg-muted" />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const { user: userProfile, ai_config: aiConfig, integrations, ml_engine: mlEngine } = settings;
+  const connectedCount = integrations.filter(item => item.status === "Connected").length;
+  const busy = loading || savingPrefs || savingProfile || syncingAll || !!busyIntegration || savingAiKey || testingAiKey;
+  const unsaved = editName !== userProfile.name || (Object.keys(prefs) as (keyof AlertPolicies)[]).some(key => prefs[key] !== settings.policies[key]);
+  const updateSettings = (changes: Partial<SettingsData>) => {
+    setSettings(current => current && { ...current, ...changes });
+  };
 
   const persistTokens = (tokens: ApiTokenItem[]) => {
-    setApiTokens(tokens);
     try {
       if (typeof window !== "undefined") {
         const sanitized = tokens.map((item) => {
@@ -344,29 +244,34 @@ export default function SettingsPage() {
           return rest;
         });
         localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(sanitized));
+        setApiTokens(sanitized);
+        return true;
       }
     } catch {
-      return;
+      showToast("Could not save to this browser.", "error");
     }
   };
 
-  const copyText = (text: string, id: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedId(id);
-    showToast("Copied to clipboard", "info");
-    setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 2000);
+  const copyText = async (text: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      showToast("Copied to clipboard", "info");
+      setTimeout(() => setCopiedId(cur => cur === id ? null : cur), 2000);
+    } catch {
+      showToast("Couldn’t copy. Select the text and copy it manually.", "error");
+    }
   };
 
   const handleAssistantModeChange = (mode: ResponseMode) => {
-    setDefaultAssistantMode(mode);
     try {
-      if (typeof window !== "undefined") {
-        localStorage.setItem(MODE_STORAGE_KEY, mode);
-      }
+      localStorage.setItem(MODE_STORAGE_KEY, mode);
+      setDefaultAssistantMode(mode);
     } catch {
+      showToast("Could not save the response style in this browser.", "error");
       return;
     }
-    showToast(`Default Copilot mode set to "${mode}".`, "info");
+    showToast("Response style saved in this browser.", "info");
   };
 
   const handleUpdateAiKey = async (e: React.FormEvent) => {
@@ -380,22 +285,22 @@ export default function SettingsPage() {
         body: JSON.stringify({ api_key: newAiKey.trim() }),
       });
       const data = await res.json();
-      if (res.ok) {
-        setAiConfig((prev) => ({
-          ...prev,
-          configured: !!data.configured,
-          key_present: true,
-          masked_key: data.masked_key || prev.masked_key,
-          provider: data.provider || prev.provider,
-          available_providers: Array.isArray(data.available_providers) ? data.available_providers : prev.available_providers,
-          engine: data.engine || prev.engine,
-        }));
-        setNewAiKey("");
-        if (data.configured) {
-          showToast(`${data.provider || "AI"} key verified & activated! Copilot is now live.`, "success");
-        } else {
-          showToast("Key saved, but provider verification failed. Failover / Local Summary active.", "error");
-        }
+      if (!res.ok) throw new Error("Key update failed");
+      updateSettings({ ai_config: {
+        ...aiConfig,
+        configured: !!data.configured,
+        key_present: true,
+        masked_key: data.masked_key || aiConfig.masked_key,
+        provider: data.provider || aiConfig.provider,
+        available_providers: Array.isArray(data.available_providers) ? data.available_providers : aiConfig.available_providers,
+        engine: data.engine || aiConfig.engine,
+      } });
+      setShowKeyInput(false);
+      setNewAiKey("");
+      if (data.configured) {
+        showToast(`${data.provider || "AI"} key verified.`);
+      } else {
+        showToast("The key was saved but could not be verified. Check your provider settings.", "error");
       }
     } catch {
       showToast("Could not update AI key.", "error");
@@ -409,6 +314,7 @@ export default function SettingsPage() {
     try {
       const res = await fetch(`${API_URL}/api/assistant/status?force=true`);
       const data = await res.json();
+      if (!res.ok) throw new Error("Status unavailable");
       const isOk = !!data.gemini_api_key_configured;
       const providerName = typeof data.provider === "string" ? data.provider : isOk ? "AI Engine" : "Local Summary Mode";
       const engineName =
@@ -417,18 +323,18 @@ export default function SettingsPage() {
           : isOk
           ? `${providerName} Active`
           : "Local recorded-data summary";
-      setAiConfig((prev) => ({
-        ...prev,
+      updateSettings({ ai_config: {
+        ...aiConfig,
         configured: isOk,
         key_present: !!data.key_present,
         provider: providerName,
-        available_providers: Array.isArray(data.available_providers) ? data.available_providers : prev.available_providers,
+        available_providers: Array.isArray(data.available_providers) ? data.available_providers : aiConfig.available_providers,
         engine: engineName,
-      }));
+      } });
       if (isOk) {
-        showToast(`AI Copilot connection verified — ${providerName} (${engineName}) is healthy & reachable.`, "success");
+        showToast(`Connected to ${providerName}.`, "success");
       } else {
-        showToast("No reachable AI provider key detected — running in Local Summary Mode.", "error");
+        showToast("No provider is available. The assistant is using local summaries.", "error");
       }
     } catch {
       showToast("Failed to reach AI status endpoint.", "error");
@@ -438,6 +344,8 @@ export default function SettingsPage() {
   };
 
   const handleIntegrationAction = async (name: string, action: "toggle" | "sync") => {
+    if (action === "toggle" && integrations.some(item => item.name === name && item.status === "Connected") &&
+      !window.confirm(`Disconnect ${name}?`)) return;
     setBusyIntegration(`${name}-${action}`);
     try {
       const res = await fetch(`${API_URL}/api/settings/integrations`, {
@@ -445,18 +353,16 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, action }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.integrations)) {
-          setIntegrations(data.integrations);
-        }
-        showToast(
-          action === "sync"
-            ? `Synchronized live telemetry with ${name}.`
-            : `Updated connection status for ${name}.`,
-          "success"
-        );
-      }
+      if (!res.ok) throw new Error("Update failed");
+      const data = await res.json();
+      if (!Array.isArray(data.integrations)) throw new Error("Missing connections");
+      updateSettings({ integrations: data.integrations });
+      showToast(
+        action === "sync"
+          ? `Updated the sync time for ${name}.`
+          : `Updated connection status for ${name}.`,
+        "success"
+      );
     } catch {
       showToast(`Failed to update ${name}.`, "error");
     } finally {
@@ -468,13 +374,11 @@ export default function SettingsPage() {
     setSyncingAll(true);
     try {
       const res = await fetch(`${API_URL}/api/settings/integrations/sync-all`, { method: "POST" });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.integrations)) {
-          setIntegrations(data.integrations);
-        }
-        showToast(`Synchronized ${data.synced ?? connectedCount} connected connector(s).`, "success");
-      }
+      if (!res.ok) throw new Error("Update failed");
+      const data = await res.json();
+      if (!Array.isArray(data.integrations)) throw new Error("Missing connections");
+      updateSettings({ integrations: data.integrations });
+      showToast(`Updated sync times for ${data.synced ?? connectedCount} connections.`, "success");
     } catch {
       showToast("Failed to batch-sync connectors.", "error");
     } finally {
@@ -491,27 +395,28 @@ export default function SettingsPage() {
   const handleGenerateToken = (e: React.FormEvent) => {
     e.preventDefault();
     const label = newTokenLabel.trim() || `CI/CD Pipeline Key #${apiTokens.length + 1}`;
-    const randomHex = Array.from({ length: 24 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
-    const fullToken = `sx_live_${randomHex}`;
-    const prefix = `sx_live_${randomHex.slice(0, 6)}••••••••••${randomHex.slice(-4)}`;
+    const randomHex = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+    const fullToken = `sample_${randomHex}`;
+    const prefix = `sample_${randomHex.slice(0, 6)}••••••••••${randomHex.slice(-4)}`;
     const newItem: ApiTokenItem = {
       id: `tok-${Date.now()}`,
       label,
       prefix,
-      token: fullToken,
       scopes: [...selectedScopes],
-      created: "Just now",
+      created: new Date().toLocaleDateString(),
       lastUsed: "Never",
     };
-    persistTokens([newItem, ...apiTokens]);
+    if (!persistTokens([newItem, ...apiTokens])) return;
     setLatestCreatedToken({ label, token: fullToken });
     setNewTokenLabel("");
-    showToast(`Generated scoped API token "${label}". Copy it now — secret shown once.`, "success");
+    showToast(`Created a local example for "${label}".`, "success");
   };
 
   const handleRevokeToken = (id: string, label: string) => {
-    persistTokens(apiTokens.filter((t) => t.id !== id));
-    showToast(`Revoked API token "${label}".`, "info");
+    if (!window.confirm(`Remove the example token “${label}” from this browser?`)) return;
+    if (latestCreatedToken?.label === label) setLatestCreatedToken(null);
+    if (!persistTokens(apiTokens.filter(t => t.id !== id))) return;
+    showToast(`Removed example token "${label}".`, "info");
   };
 
   const handleTriggerWebhookTest = async () => {
@@ -564,41 +469,40 @@ export default function SettingsPage() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: editName.trim() }),
-      }); 
-      if (res.ok) {
-        const data = await res.json();
-        setUserProfile((prev) => ({ ...prev, name: data.user.name }));
-        if (typeof window !== "undefined") {
-          const existing = localStorage.getItem("sentinelx_user");
-          const parsed = existing ? JSON.parse(existing) : {};
-          localStorage.setItem("sentinelx_user", JSON.stringify({ ...parsed, name: data.user.name }));
-          window.dispatchEvent(new CustomEvent("sentinelx-user-updated"));
-        }
-        showToast("Operator display identity updated across workspace.", "success");
+      });
+      if (!res.ok) throw new Error("Update failed");
+      const data = await res.json();
+      updateSettings({ user: { ...userProfile, name: data.user.name } });
+      setEditName(data.user.name);
+      try {
+        localStorage.setItem("sentinelx_user", JSON.stringify(data.user));
+        window.dispatchEvent(new CustomEvent("sentinelx-user-updated"));
+      } catch {
+        showToast("Name saved. Sign in again to see it in the navigation bar.", "info");
+        return;
       }
+      showToast("Display name saved.", "success");
     } catch {
-      showToast("Failed to update operator profile.", "error");
+      showToast("Couldn’t save your name. Please try again.", "error");
     } finally {
       setSavingProfile(false);
     }
   };
 
-  const handleSavePreferences = async (nextPolicies?: AlertPolicies) => {
-    const payload = nextPolicies ?? prefs;
+  const handleSavePreferences = async () => {
     setSavingPrefs(true);
     try {
       const res = await fetch(`${API_URL}/api/settings/policies`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(prefs),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.policies) setPrefs(data.policies as AlertPolicies);
-        showToast("Security & notification policies saved to control plane.", "success");
-      } else {
-        showToast("Could not persist policies on server.", "error");
-      }
+      if (!res.ok) throw new Error("Update failed");
+      const data = await res.json();
+      if (!data.policies) throw new Error("Missing preferences");
+      setPrefs(data.policies);
+      updateSettings({ policies: data.policies });
+      showToast("Alert preferences saved until the server restarts.", "success");
     } catch {
       showToast("Failed to update alerting policies.", "error");
     } finally {
@@ -638,9 +542,9 @@ export default function SettingsPage() {
             <Sparkles aria-hidden="true" className="w-4 h-4 text-warning-foreground" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-foreground">AI Copilot & Multi-Provider LLM Engine</h2>
-            <p className="text-[11px] text-muted-foreground">
-              Automatic key failover across Groq, Google Gemini, xAI Grok & OpenAI before Local Summary fallback
+            <h2 className="text-base font-bold text-foreground">AI provider</h2>
+            <p className="text-xs text-muted-foreground">
+              The assistant uses local summaries when no provider is available.
             </p>
           </div>
         </div>
@@ -648,18 +552,18 @@ export default function SettingsPage() {
         <button
           type="button"
           onClick={handleVerifyAiConnection}
-          disabled={testingAiKey}
+          disabled={busy}
           className="ds-button ds-button-secondary"
         >
           <Activity aria-hidden="true" className={`w-3.5 h-3.5 text-primary ${testingAiKey ? "animate-spin" : ""}`} />
-          {testingAiKey ? "Verifying..." : "Test Live Connection"}
+          {testingAiKey ? "Verifying..." : "Test connection"}
         </button>
       </div>
 
       <div className="space-y-5 p-4 sm:p-5">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-background border border-border rounded-xl p-3.5 text-xs">
           <div>
-            <span className="text-[11px] text-muted-foreground block">Active Provider Status</span>
+            <span className="text-xs text-muted-foreground block">Provider</span>
             <span
               className={`inline-flex items-center gap-1.5 font-bold mt-1 ${
                 aiConfig.configured ? "text-success-foreground" : "text-warning-foreground"
@@ -673,17 +577,17 @@ export default function SettingsPage() {
               ) : (
                 <>
                   <AlertCircle aria-hidden="true" className="w-3.5 h-3.5 text-warning-foreground shrink-0" />
-                  Local Summary Mode
+                  Local summary
                 </>
               )}
             </span>
           </div>
           <div>
-            <span className="text-[11px] text-muted-foreground block">Active Key (Masked)</span>
+            <span className="text-xs text-muted-foreground block">Saved key</span>
             <span className="font-mono font-semibold text-foreground mt-1 block truncate">{aiConfig.masked_key}</span>
           </div>
           <div>
-            <span className="text-[11px] text-muted-foreground block">Inference Engine</span>
+            <span className="text-xs text-muted-foreground block">Model</span>
             <span className="font-mono font-semibold text-primary mt-1 block truncate">{aiConfig.engine}</span>
           </div>
         </div>
@@ -691,19 +595,19 @@ export default function SettingsPage() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Layers aria-hidden="true" className="w-3.5 h-3.5 text-primary" /> Provider Failover Chain
+              <Layers aria-hidden="true" className="w-3.5 h-3.5 text-primary" /> Available providers
             </span>
             <span className="text-muted-foreground">
               {(aiConfig.available_providers?.length || 0) > 0
                 ? `${aiConfig.available_providers?.length} configured key(s) detected`
-                : "No live cloud API key active"}
+                : "No provider key in use"}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {providerChain.map((item, idx) => (
               <div key={item.name} className="flex items-center gap-1.5">
                 <span
-                  className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border ${
                     item.active
                       ? "bg-success/10 text-success-foreground border-success/25"
                       : item.detected
@@ -717,31 +621,27 @@ export default function SettingsPage() {
                     }`}
                   />
                   {item.name}
-                  {item.active && <span className="text-[9px] uppercase font-bold opacity-80">• Primary</span>}
+                  {item.active && <span className="text-xs uppercase font-bold opacity-80">• Primary</span>}
                 </span>
                 {idx < providerChain.length - 1 && <ArrowRight aria-hidden="true" className="w-3 h-3 text-muted-foreground" />}
               </div>
             ))}
             <ArrowRight aria-hidden="true" className="w-3 h-3 text-muted-foreground" />
             <span
-              className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
+              className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border ${
                 !aiConfig.configured
                   ? "bg-warning/10 text-warning-foreground border-warning/25"
                   : "bg-background text-muted-foreground border-border"
               }`}
             >
-              Local Summary Fallback
+              Local summary
             </span>
           </div>
         </div>
 
         <form onSubmit={handleUpdateAiKey} className="space-y-2.5 border-t border-border pt-3">
           <label htmlFor="runtime-provider-key" className="block text-xs font-semibold text-foreground">
-            Configure Runtime Provider Key (
-            <code className="px-1 py-0.5 rounded bg-muted text-primary font-mono">GROQ</code> /{" "}
-            <code className="px-1 py-0.5 rounded bg-muted text-primary font-mono">GEMINI</code> /{" "}
-            <code className="px-1 py-0.5 rounded bg-muted text-primary font-mono">XAI</code> /{" "}
-            <code className="px-1 py-0.5 rounded bg-muted text-primary font-mono">OPENAI</code>)
+            Provider API key
           </label>
           <div className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative min-w-0 flex-1">
@@ -750,7 +650,8 @@ export default function SettingsPage() {
                 type={showKeyInput ? "text" : "password"}
                 value={newAiKey}
                 onChange={(e) => setNewAiKey(e.target.value)}
-                placeholder="Paste Groq (gsk_...), AI Studio (AIza...), Vertex (AQ...), xAI (xai-...), or OpenAI (sk-...) key"
+                autoComplete="off"
+                placeholder="Paste a provider API key"
                 className="ds-input w-full pr-12 font-mono"
               />
               <button
@@ -765,14 +666,14 @@ export default function SettingsPage() {
             </div>
             <button
               type="submit"
-              disabled={!newAiKey.trim() || savingAiKey}
+              disabled={!newAiKey.trim() || busy}
               className="ds-button ds-button-primary shrink-0"
             >
-              {savingAiKey ? "Validating..." : "Save & Verify Key"}
+              {savingAiKey ? "Validating..." : "Save and verify"}
             </button>
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            Keys are routed automatically by prefix without overwriting secondary backup providers in runtime failover.
+          <p className="text-xs text-muted-foreground">
+            SentinelX identifies the provider from the key. Changes last until the server restarts.
           </p>
         </form>
       </div>
@@ -786,8 +687,8 @@ export default function SettingsPage() {
           <Sliders aria-hidden="true" className="w-4 h-4 text-primary" />
         </div>
         <div>
-          <h2 className="text-sm font-bold text-foreground">Default Copilot Brief Style</h2>
-          <p className="text-[11px] text-muted-foreground">Applied automatically when opening AI Assistant</p>
+          <h2 className="text-base font-bold text-foreground">Response style</h2>
+          <p className="text-xs text-muted-foreground">Choose how the assistant answers on this device.</p>
         </div>
       </div>
 
@@ -795,18 +696,18 @@ export default function SettingsPage() {
         {[
           {
             id: "deep" as const,
-            title: "Deep Technical Analysis",
-            desc: "Full mitigation configs, CLI verification steps & MITRE ATT&CK mapping",
+            title: "Detailed",
+            desc: "Technical details and steps to check a fix.",
           },
           {
             id: "executive" as const,
-            title: "Executive Security Brief",
-            desc: "Risk posture summary, business impact & prioritized action plan",
+            title: "Business summary",
+            desc: "Business impact and key priorities.",
           },
           {
             id: "concise" as const,
-            title: "Concise Triage",
-            desc: "High-signal bullet remediation for fast SOC response",
+            title: "Quick answers",
+            desc: "Short, practical next steps.",
           },
         ].map((modeOpt) => {
           const active = defaultAssistantMode === modeOpt.id;
@@ -827,12 +728,12 @@ export default function SettingsPage() {
                   {modeOpt.title}
                 </span>
                 {active && (
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-on-primary">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary text-on-primary">
                     Default
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground mt-1">{modeOpt.desc}</p>
+              <p className="text-xs text-muted-foreground mt-1">{modeOpt.desc}</p>
             </button>
           );
         })}
@@ -842,7 +743,7 @@ export default function SettingsPage() {
         href="/assistant"
         className="ds-button ds-button-secondary w-full"
       >
-        Launch AI Copilot <ArrowRight aria-hidden="true" className="w-3.5 h-3.5" />
+        Open AI assistant <ArrowRight aria-hidden="true" className="w-3.5 h-3.5" />
       </Link>
     </div>
   );
@@ -856,30 +757,30 @@ export default function SettingsPage() {
               <Cloud aria-hidden="true" className="w-4 h-4 text-primary" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-foreground">Cloud CSPM & DevSecOps Connectors</h2>
-              <p className="text-[11px] text-muted-foreground">
-                Active telemetry streams for cloud posture checks, container scanning, and incident alerting
+              <h2 className="text-base font-bold text-foreground">Connected services</h2>
+              <p className="text-xs text-muted-foreground">
+                Demo connections only. These controls update the list until the server restarts.
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-success/10 text-success-foreground border border-success/25">
-              {connectedCount} / {integrations.length || 5} Active
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-muted text-foreground">
+              {connectedCount} / {integrations.length} Active
             </span>
             <button
               type="button"
               onClick={handleSyncAllIntegrations}
-              disabled={syncingAll || connectedCount === 0}
+              disabled={busy || connectedCount === 0}
               className="ds-button ds-button-secondary"
             >
               <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 text-primary ${syncingAll ? "animate-spin" : ""}`} />
-              {syncingAll ? "Syncing All..." : "Sync All Active"}
+              {syncingAll ? "Syncing…" : "Sync all"}
             </button>
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div className="relative flex-1 max-w-sm">
             <Search aria-hidden="true" className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -887,7 +788,7 @@ export default function SettingsPage() {
               aria-label="Search connectors"
               value={integrationSearch}
               onChange={(e) => setIntegrationSearch(e.target.value)}
-              placeholder="Filter connectors by name, region, account..."
+              placeholder="Search by service, region or account"
               className="ds-input w-full pl-9 pr-10 [&::-webkit-search-cancel-button]:hidden"
             />
             {integrationSearch && (
@@ -902,7 +803,7 @@ export default function SettingsPage() {
             )}
           </div>
 
-          <div className="inline-flex items-center gap-1 bg-muted p-1 rounded-lg border border-border text-[11px] font-semibold self-start sm:self-auto">
+          <div className="inline-flex items-center gap-1 bg-muted p-1 rounded-lg border border-border flex-wrap text-xs font-semibold self-start sm:self-auto">
             {(["All", "Connected", "Disconnected"] as const).map((statusOpt) => (
               <button
                 key={statusOpt}
@@ -925,7 +826,7 @@ export default function SettingsPage() {
       <div className="divide-y divide-border">
         {filteredIntegrations.length === 0 ? (
           <div className="p-8 text-center text-xs text-muted-foreground">
-            No connectors match the current filter criteria.
+            No services match these filters.
           </div>
         ) : (
           filteredIntegrations.map((int, i) => {
@@ -936,26 +837,26 @@ export default function SettingsPage() {
             return (
               <div
                 key={int.id || i}
-                className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-background transition-colors"
+                className="p-4 sm:px-5 flex flex-col xl:flex-row xl:items-center justify-between gap-3 hover:bg-background transition-colors"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <div
-                    className={`w-10 h-10 rounded-xl border font-mono text-[11px] font-bold flex items-center justify-center shrink-0 ${badge.badgeClass}`}
+                    className={`w-10 h-10 rounded-xl border font-mono text-xs font-bold flex items-center justify-center shrink-0 ${badge.badgeClass}`}
                   >
                     {badge.code}
                   </div>
-                  <div className="space-y-1 min-w-0">
+                  <div className="space-y-1 min-w-0 wrap-anywhere">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-sm font-semibold text-foreground">{int.name}</h3>
                       {int.category && (
-                        <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border">
+                        <span className="text-xs font-semibold uppercase tracking-wide px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border">
                           {int.category}
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-2.5 text-xs text-muted-foreground flex-wrap">
                       {int.account && (
-                        <span className="max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                        <span className="max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                           {int.account}
                         </span>
                       )}
@@ -965,7 +866,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 sm:self-center">
+                <div className="flex flex-wrap items-center gap-2 xl:self-center">
                   {isConnected ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-success/10 text-success-foreground border border-success/25">
                       <span className="w-1.5 h-1.5 rounded-full bg-success" />
@@ -981,9 +882,9 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => handleIntegrationAction(int.name, "sync")}
-                      disabled={isSyncing}
-                      aria-label={`Sync ${int.name} telemetry`}
-                      title="Sync telemetry now"
+                      disabled={busy}
+                      aria-label={`Sync ${int.name}`}
+                      title="Update sync time"
                       className="ds-button ds-button-quiet min-h-8 min-w-8 p-1.5"
                     >
                       <RefreshCw aria-hidden="true" className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-primary" : ""}`} />
@@ -993,7 +894,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => handleIntegrationAction(int.name, "toggle")}
-                    disabled={isToggling}
+                    disabled={busy}
                     className={`ds-button ${
                       isConnected
                         ? "ds-button-danger"
@@ -1019,14 +920,14 @@ export default function SettingsPage() {
             <Key aria-hidden="true" className="w-4 h-4 text-primary" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-foreground">API Tokens & GitHub CI/CD Webhook</h2>
-            <p className="text-[11px] text-muted-foreground">
-              Authenticate external scanners, GitHub Actions workflows, and automated telemetry ingestion
+            <h2 className="text-base font-bold text-foreground">Developer tools</h2>
+            <p className="text-xs text-muted-foreground">
+              Test the GitHub webhook or preview token permissions.
             </p>
           </div>
         </div>
-        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-primary/5 text-primary border border-primary/20 shrink-0">
-          {apiTokens.length} Scoped Key(s)
+        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary/5 text-primary border border-primary/20 shrink-0">
+          {apiTokens.length} examples
         </span>
       </div>
 
@@ -1035,7 +936,7 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
               <Webhook aria-hidden="true" className="w-4 h-4 text-primary" />
-              GitHub Push Webhook Endpoint
+              GitHub push webhook
             </span>
             <button
               type="button"
@@ -1044,10 +945,10 @@ export default function SettingsPage() {
               className="ds-button ds-button-secondary"
             >
               <Zap aria-hidden="true" className={`w-3.5 h-3.5 text-primary ${testingWebhook ? "animate-spin" : ""}`} />
-              {testingWebhook ? "Dispatching..." : "Trigger Test Scan"}
+              {testingWebhook ? "Dispatching..." : "Send test event"}
             </button>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <code className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground wrap-anywhere">
               {webhookEndpoint}
             </code>
@@ -1071,7 +972,7 @@ export default function SettingsPage() {
           </div>
           {webhookLastResult && (
             <div
-              className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-[11px] font-medium ${
+              className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs font-medium ${
                 webhookLastResult.ok
                   ? "bg-success/10 border-success/25 text-success-foreground"
                   : "bg-destructive/5 border-destructive/25 text-critical-foreground"
@@ -1093,14 +994,14 @@ export default function SettingsPage() {
         {latestCreatedToken && (
           <div className="p-3.5 rounded-xl bg-success/10 border border-success/25 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-success-foreground flex items-center gap-1.5">
+              <span className="min-w-0 text-xs font-bold text-success-foreground wrap-anywhere">
                 <CheckCircle2 aria-hidden="true" className="w-4 h-4 text-success-foreground" />
-                New Token Created: {latestCreatedToken.label}
+                Example token for {latestCreatedToken.label}
               </span>
               <button
                 type="button"
                 onClick={() => setLatestCreatedToken(null)}
-                className="text-[11px] font-semibold text-success-foreground hover:underline"
+                className="text-xs font-semibold text-success-foreground hover:underline"
               >
                 Done
               </button>
@@ -1115,14 +1016,15 @@ export default function SettingsPage() {
                 className="ds-button ds-button-secondary shrink-0"
               >
                 {copiedId === "latest-secret-token" ? <Check aria-hidden="true" className="w-3.5 h-3.5" /> : <Copy aria-hidden="true" className="w-3.5 h-3.5" />}
-                {copiedId === "latest-secret-token" ? "Copied" : "Copy Secret"}
+                {copiedId === "latest-secret-token" ? "Copied" : "Copy example"}
               </button>
             </div>
           </div>
         )}
 
         <form onSubmit={handleGenerateToken} className="space-y-3">
-          <label htmlFor="new-token-description" className="block text-xs font-semibold text-foreground">Token description</label>
+          <p className="rounded-lg bg-muted p-3 text-sm leading-6">These example tokens are saved only in this browser. They don’t grant API access.</p>
+          <label htmlFor="new-token-description" className="block text-xs font-semibold text-foreground">Example token name</label>
           <div className="flex flex-col sm:flex-row gap-2.5">
             <input
               id="new-token-description"
@@ -1137,11 +1039,11 @@ export default function SettingsPage() {
               className="ds-button ds-button-primary shrink-0"
             >
               <Plus aria-hidden="true" className="w-4 h-4" />
-              Generate New API Key
+              Create example
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-muted-foreground mr-1">Token Scopes:</span>
+            <span className="text-xs font-semibold text-muted-foreground mr-1">Permissions</span>
             {ALL_TOKEN_SCOPES.map((scope) => {
               const selected = selectedScopes.includes(scope);
               return (
@@ -1150,7 +1052,7 @@ export default function SettingsPage() {
                   type="button"
                   aria-pressed={selected}
                   onClick={() => toggleScope(scope)}
-                  className={`inline-flex items-center gap-1 text-[11px] font-mono min-h-7 px-2 rounded-md border transition-colors ${
+                  className={`inline-flex items-center gap-1 text-xs font-mono min-h-7 px-2 rounded-md border transition-colors ${
                     selected
                       ? "bg-primary text-on-primary border-primary"
                       : "bg-background text-muted-foreground border-border hover:border-primary/40"
@@ -1169,11 +1071,11 @@ export default function SettingsPage() {
         </form>
 
         <div className="space-y-2.5">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Active Scoped Tokens</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Saved examples</h3>
           <div className="divide-y divide-border border border-border rounded-xl overflow-hidden">
             {apiTokens.length === 0 ? (
               <div className="p-6 text-center text-xs text-muted-foreground bg-card">
-                No active API tokens. Generate one above to authenticate CI/CD runners.
+                No examples saved on this device.
               </div>
             ) : (
               apiTokens.map((item) => (
@@ -1181,32 +1083,33 @@ export default function SettingsPage() {
                   key={item.id}
                   className="p-3.5 bg-card hover:bg-background flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
                 >
-                  <div className="space-y-1 min-w-0">
+                  <div className="space-y-1 min-w-0 wrap-anywhere">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="wrap-anywhere text-xs font-bold text-foreground">{item.label}</span>
                       {item.scopes.map((scope) => (
                         <span
                           key={scope}
-                          className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/5 text-primary border border-primary/20"
+                          className="text-xs font-mono px-1.5 py-0.5 rounded bg-primary/5 text-primary border border-primary/20"
                         >
                           {scope}
                         </span>
                       ))}
                     </div>
-                    <div className="flex items-center gap-3 text-[11px] text-muted-foreground flex-wrap">
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
                       <code className="max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">
-                        {item.token || item.prefix}
+                        {item.prefix}
                       </code>
                       <span>Created: {item.created}</span>
                       <span>• Last used: {item.lastUsed}</span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <div className="flex items-center gap-2 self-end xl:self-center shrink-0">
                     <button
                       type="button"
-                      onClick={() => copyText(item.token || item.prefix, item.id)}
+                      onClick={() => copyText(item.prefix, item.id)}
                       className="ds-button ds-button-quiet"
+                      aria-label={`Copy masked preview of ${item.label}`}
                     >
                       {copiedId === item.id ? (
                         <>
@@ -1216,7 +1119,7 @@ export default function SettingsPage() {
                       ) : (
                         <>
                           <Copy aria-hidden="true" className="w-3 h-3" />
-                          <span>Copy</span>
+                          <span>Copy preview</span>
                         </>
                       )}
                     </button>
@@ -1224,8 +1127,8 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => handleRevokeToken(item.id, item.label)}
                       className="ds-button ds-button-danger min-h-8 min-w-8 p-1.5"
-                      aria-label={`Revoke ${item.label}`}
-                      title="Revoke token"
+                      aria-label={`Remove ${item.label}`}
+                      title="Remove example"
                     >
                       <Trash2 aria-hidden="true" className="w-3.5 h-3.5" />
                     </button>
@@ -1247,13 +1150,13 @@ export default function SettingsPage() {
             <Terminal aria-hidden="true" className="w-4 h-4 text-foreground" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-foreground">Webhook Integration Snippet</h2>
-            <p className="text-[11px] text-muted-foreground">Drop directly into terminal or GitHub Actions</p>
+            <h2 className="text-base font-bold text-foreground">Webhook examples</h2>
+            <p className="text-xs text-muted-foreground">For the command line or GitHub Actions</p>
           </div>
         </div>
       </div>
 
-      <div className="inline-flex items-center gap-1 bg-muted p-1 rounded-lg border border-border text-[11px] font-semibold">
+      <div className="inline-flex items-center gap-1 bg-muted p-1 rounded-lg border border-border text-xs font-semibold">
         <button
           type="button"
           onClick={() => setSnippetTab("curl")}
@@ -1298,427 +1201,89 @@ export default function SettingsPage() {
     </div>
   );
 
-  const operatorProfileCard = (
-    <div className="ds-panel min-w-0">
-      <div className="border-b border-border px-4 py-4 sm:px-5 flex items-center gap-2.5">
-        <div className="w-9 h-9 rounded-xl bg-success/10 border border-success/25 flex items-center justify-center shrink-0">
-          <UserIcon aria-hidden="true" className="w-4 h-4 text-success-foreground" />
-        </div>
+  return (
+    <div className="mx-auto min-w-0 max-w-7xl space-y-6 pb-8">
+      <header className="flex items-start justify-between gap-4 sm:items-center">
         <div>
-          <h2 className="text-sm font-bold text-foreground">Operator Profile</h2>
-          <p className="text-[11px] text-muted-foreground">Authenticated SOC identity & active session</p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSaveProfile} className="space-y-4 p-4 sm:p-5">
-        <div>
-          <label htmlFor="operator-display-name" className="mb-1.5 block text-xs font-semibold text-foreground">Display name</label>
-          <input
-            id="operator-display-name"
-            type="text"
-            autoComplete="name"
-            value={editName}
-            onChange={(e) => setEditName(e.target.value)}
-            className="ds-input w-full"
-          />
-        </div>
-        <div>
-          <label htmlFor="operator-email" className="mb-1.5 block text-xs font-semibold text-foreground">Email address</label>
-          <input
-            id="operator-email"
-            type="email"
-            disabled
-            value={userProfile.email}
-            className="ds-input w-full bg-muted font-mono text-muted-foreground"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <span className="mb-1.5 block text-xs font-semibold text-foreground">Clearance role</span>
-            <div className="bg-muted border border-border rounded-lg px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-1.5">
-              <Lock aria-hidden="true" className="w-3.5 h-3.5 text-success-foreground shrink-0" />
-              <span className="truncate">Super Admin</span>
-            </div>
-          </div>
-          <div>
-            <span className="mb-1.5 block text-xs font-semibold text-foreground">Active sessions</span>
-            <div className="bg-muted border border-border rounded-lg px-3 py-2 text-xs font-mono font-semibold text-foreground">
-              {userProfile.active_sessions} Bearer Token(s)
-            </div>
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={savingProfile}
-          className="ds-button ds-button-primary w-full"
-        >
-          {savingProfile ? "Saving Profile..." : "Update Operator Profile"}
-        </button>
-      </form>
-    </div>
-  );
-
-  const alertPoliciesCard = (
-    <div className="ds-panel min-w-0">
-      <div className="border-b border-border px-4 py-4 sm:px-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-destructive/5 border border-destructive/25 flex items-center justify-center shrink-0">
-            <Bell aria-hidden="true" className="w-4 h-4 text-destructive" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-foreground">Alerting & Detection Policies</h2>
-            <p className="text-[11px] text-muted-foreground">SOC notification routing and IDS automation</p>
-          </div>
+          <h1 className="ds-page-heading">Settings</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Manage your account, alerts and connected services.</p>
         </div>
         <button
           type="button"
           onClick={() => {
-            setPrefs(DEFAULT_POLICIES);
-            void handleSavePreferences(DEFAULT_POLICIES);
+            if (!unsaved || window.confirm("Discard unsaved changes and reload settings?")) void loadSettings();
           }}
-          title="Restore recommended security defaults"
-          className="ds-button ds-button-quiet"
+          disabled={busy}
+          aria-label="Refresh settings"
+          className="ds-button ds-button-quiet shrink-0 max-sm:px-3"
         >
-          <RotateCcw aria-hidden="true" className="w-3 h-3" /> Reset
+          <RefreshCw aria-hidden="true" className={`size-4 ${loading ? "animate-spin" : ""}`} />
+          <span className="hidden sm:inline">{loading ? "Refreshing…" : "Refresh"}</span>
         </button>
-      </div>
-
-      <div className="space-y-2.5 p-4 sm:p-5">
-        {[
-          {
-            key: "emailCritical" as const,
-            title: "Critical & High Email Dispatch",
-            desc: "Immediate notification on CRITICAL or HIGH findings",
-          },
-          {
-            key: "slackWebhook" as const,
-            title: "Slack #secops-critical-alerts",
-            desc: "Stream real-time IDS & audit events to Slack",
-          },
-          {
-            key: "autoAlertIds" as const,
-            title: "Auto-Escalate ML IDS Detections",
-            desc: "Automatically open Alert tickets when RF-IDS confidence > 85%",
-          },
-          {
-            key: "strictCspmDrift" as const,
-            title: "Continuous CSPM Drift Detection",
-            desc: "Flag non-compliant AWS S3, IAM, and RDS resources",
-          },
-          {
-            key: "weeklyDigest" as const,
-            title: "Weekly Executive Posture Digest",
-            desc: "Send PDF summary of risk trends every Monday",
-          },
-        ].map((item) => (
-          <div
-            key={item.key}
-            className="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-background border border-transparent hover:border-border transition-colors"
-          >
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-foreground">{item.title}</div>
-              <div className="text-[11px] text-muted-foreground">{item.desc}</div>
-            </div>
-            <ToggleSwitch
-              label={item.title}
-              checked={prefs[item.key]}
-              onChange={(checked) => setPrefs((prev) => ({ ...prev, [item.key]: checked }))}
-            />
-          </div>
-        ))}
-
-        <button
-          type="button"
-          onClick={() => handleSavePreferences()}
-          disabled={savingPrefs}
-          className="ds-button ds-button-primary mt-2 w-full"
-        >
-          {savingPrefs ? "Saving Policies..." : "Save Alerting Policies"}
-        </button>
-      </div>
-    </div>
-  );
-
-  const architectureReferenceCard = (
-    <div className="ds-panel min-w-0">
-      <div className="border-b border-border px-4 py-4 sm:px-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-center shrink-0">
-            <Shield aria-hidden="true" className="w-4 h-4 text-primary" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-foreground">Security Telemetry Architecture</h2>
-            <p className="text-[11px] text-muted-foreground">Unified verification pipeline</p>
-          </div>
-        </div>
-        <span className="text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-primary/5 text-primary border border-primary/20 shrink-0">
-          Zero-Hallucination
-        </span>
-      </div>
-
-      <div className="space-y-3.5 p-4 sm:p-5">
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          SentinelX correlates live Random Forest IDS classifications, 8-stage DevSecOps audits, and Cloud CSPM drift checks into a verified evidence context for your AI Copilot.
-        </p>
-        <div className="pt-1 flex flex-wrap items-center gap-3 text-xs border-t border-border">
-          <Link
-            href="/assistant"
-            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline transition-colors pt-2"
-          >
-            Open AI Copilot <ExternalLink aria-hidden="true" className="w-3 h-3" />
-          </Link>
-          <span aria-hidden="true" className="text-muted-foreground pt-2">•</span>
-          <Link
-            href="/devsecops"
-            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline transition-colors pt-2"
-          >
-            Launch Audit <ExternalLink aria-hidden="true" className="w-3 h-3" />
-          </Link>
-          <span aria-hidden="true" className="text-muted-foreground pt-2">•</span>
-          <Link
-            href="/monitoring"
-            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline transition-colors pt-2"
-          >
-            System Health <ExternalLink aria-hidden="true" className="w-3 h-3" />
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="mx-auto max-w-7xl min-w-0 space-y-5 pb-8">
-      <header className="flex flex-col gap-4 border-b border-border pb-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <h1 className="ds-page-heading">Platform settings</h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-            Manage AI providers, cloud connectors, API keys, webhooks, and alerting policies.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleSyncAllIntegrations}
-            disabled={syncingAll || connectedCount === 0}
-            className="ds-button ds-button-secondary"
-          >
-            <Cloud aria-hidden="true" className="size-4" />
-            {syncingAll ? "Syncing..." : "Sync connectors"}
-          </button>
-          <button
-            type="button"
-            onClick={loadSettings}
-            className="ds-button ds-button-quiet"
-          >
-            <RefreshCw aria-hidden="true" className={`size-4 ${loading ? "animate-spin" : ""}`} />
-            Refresh status
-          </button>
-        </div>
       </header>
-
-      <nav aria-label="Settings sections" className="ds-panel flex flex-wrap gap-1.5 p-2">
-        {[
-          { id: "overview" as const, label: "All Settings", icon: Settings, badge: null },
-          {
-            id: "ai" as const,
-            label: "AI Copilot & Failover",
-            icon: Sparkles,
-            badge: aiConfig.configured ? aiConfig.provider || "Live" : "Local",
-          },
-          {
-            id: "integrations" as const,
-            label: "Cloud & CI Connectors",
-            icon: Cloud,
-            badge: `${connectedCount}/${integrations.length || 5}`,
-          },
-          {
-            id: "api" as const,
-            label: "API Keys & Webhooks",
-            icon: Key,
-            badge: String(apiTokens.length),
-          },
-          {
-            id: "profile" as const,
-            label: "Operator & Policies",
-            icon: UserIcon,
-            badge: `${enabledPoliciesCount}/5`,
-          },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              aria-pressed={isActive}
-              className={`flex items-center gap-2 min-h-9 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors ${
-                isActive
-                  ? "bg-primary text-on-primary"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
-              }`}
-            >
-              <Icon aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>{tab.label}</span>
-              {tab.badge && (
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                    isActive ? "bg-on-primary text-primary" : "bg-muted text-foreground"
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <nav aria-label="Settings sections" className="grid grid-cols-2 gap-x-2 border-b border-border sm:flex sm:gap-6">
+        {settingsSections.map(({ id, label, href, icon: Icon }) => (
+          <Link key={id} href={href} scroll={false}
+            aria-current={activeTab === id ? "page" : undefined}
+            className={`flex min-h-12 items-center gap-2 border-b-2 text-sm font-semibold transition-colors ${
+              activeTab === id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
+            }`}>
+            <Icon aria-hidden="true" className="size-[18px] shrink-0" />
+            {label}
+            {id === "general" && unsaved && <span className="size-2 rounded-full bg-warning" title="Unsaved changes" />}
+          </Link>
+        ))}
       </nav>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="ds-panel min-w-0 p-4 h-full">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">AI Copilot Engine</span>
-              <div className="mt-1.5 flex items-center gap-2">
-                <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full border ${
-                    aiConfig.configured
-                      ? "bg-success/10 text-success-foreground border-success/25"
-                      : "bg-warning/10 text-warning-foreground border-warning/25"
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      aiConfig.configured ? "bg-success" : "bg-warning"
-                    }`}
-                  />
-                  {formatAiBadgeLabel(aiConfig)}
-                </span>
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-1.5 font-mono truncate max-w-full">{aiConfig.engine}</p>
+      {loadError && <p role="alert" className="text-sm text-critical-foreground">Couldn’t refresh settings. Your previous settings are still displayed.</p>}
+      <fieldset className="min-w-0" disabled={loading}>
+        {activeTab === "general" && (
+          <AccountSettings
+            user={userProfile}
+            name={editName}
+            setName={setEditName}
+            saveProfile={handleSaveProfile}
+            savingProfile={savingProfile}
+            policies={prefs}
+            setPolicies={setPrefs}
+            savedPolicies={settings.policies}
+            savingPolicies={savingPrefs}
+            savePolicies={handleSavePreferences}
+          />
+        )}
+        {activeTab === "ai" && (
+          <div className="grid items-start gap-6 xl:grid-cols-3">
+            <div className="min-w-0 space-y-6 xl:col-span-2">
+              {aiCopilotCard}
+              {mlEngine && (
+                <Link href="/threats" className="ds-panel flex flex-wrap items-center gap-3 p-5 transition-colors hover:border-primary">
+                  <Cpu className="size-5 text-primary" aria-hidden="true" />
+                  <span className="flex-1 text-sm font-semibold">Detection model · {mlEngine.name} v{mlEngine.version}</span>
+                  <span className="flex items-center gap-1 text-sm font-bold text-primary">View details <ArrowRight className="size-4" aria-hidden="true" /></span>
+                </Link>
+              )}
             </div>
-            <div className="w-9 h-9 rounded-lg bg-warning/10 border border-warning/25 flex items-center justify-center shrink-0">
-              <Sparkles aria-hidden="true" className="w-4 h-4 text-warning-foreground" />
-            </div>
-          </div>
-        </div>
-
-        <div className="ds-panel min-w-0 p-4 h-full">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Cloud & CI Connectors</span>
-              <div className="mt-1.5 text-lg font-bold tabular-nums text-foreground">
-                {connectedCount}{" "}
-                <span className="text-xs font-normal text-muted-foreground">/ {integrations.length || 5} Connected</span>
-              </div>
-              <div className="mt-2 h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-primary transition-[width] duration-200"
-                  style={{ width: `${connectorPct}%` }}
-                />
-              </div>
-            </div>
-            <div className="w-9 h-9 rounded-lg bg-primary/5 border border-primary/20 flex items-center justify-center shrink-0">
-              <Cloud aria-hidden="true" className="w-4 h-4 text-primary" />
-            </div>
-          </div>
-        </div>
-
-        <div className="ds-panel min-w-0 p-4 h-full">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">ML Intrusion Engine</span>
-              <div className="mt-1.5 text-sm font-bold text-foreground flex items-center gap-1.5 flex-wrap">
-                {mlEngine.name} v{mlEngine.version}
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-success/10 text-success-foreground border border-success/25 font-semibold">
-                  {mlEngine.accuracy}% ACC
-                </span>
-              </div>
-              <Link
-                href="/threats"
-                className="text-[11px] font-semibold text-primary hover:underline inline-flex items-center gap-1 mt-1.5"
-              >
-                Inspect Model Telemetry <ArrowRight aria-hidden="true" className="w-3 h-3" />
-              </Link>
-            </div>
-            <div className="w-9 h-9 rounded-lg bg-primary/5 border border-primary/20 flex items-center justify-center shrink-0">
-              <Cpu aria-hidden="true" className="w-4 h-4 text-primary" />
-            </div>
-          </div>
-        </div>
-
-        <div className="ds-panel min-w-0 p-4 h-full">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Authenticated Operator</span>
-              <div className="mt-1.5 text-sm font-bold text-foreground truncate max-w-full">{userProfile.name}</div>
-              <p className="text-[11px] text-muted-foreground mt-1 truncate max-w-full font-mono">
-                {userProfile.email} • {userProfile.active_sessions}{" "}
-                {userProfile.active_sessions === 1 ? "session" : "sessions"}
-              </p>
-            </div>
-            <div className="w-9 h-9 rounded-lg bg-success/10 border border-success/25 flex items-center justify-center shrink-0">
-              <Shield aria-hidden="true" className="w-4 h-4 text-success-foreground" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {activeTab === "overview" && (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
-          <div className="xl:col-span-2 space-y-6">
-            {aiCopilotCard}
-            {integrationsCard}
-            {apiWebhooksCard}
-          </div>
-          <div className="space-y-6">
-            {operatorProfileCard}
-            {alertPoliciesCard}
-            {architectureReferenceCard}
-          </div>
-        </div>
-      )}
-
-      {activeTab === "ai" && (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
-          <div className="xl:col-span-2 space-y-6">{aiCopilotCard}</div>
-          <div className="space-y-6">
             {aiPreferencesSideCard}
-            {architectureReferenceCard}
           </div>
-        </div>
-      )}
-
-      {activeTab === "integrations" && <div className="space-y-6">{integrationsCard}</div>}
-
-      {activeTab === "api" && (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
-          <div className="xl:col-span-2 space-y-6">{apiWebhooksCard}</div>
-          <div className="space-y-6">{webhookSnippetsCard}</div>
-        </div>
-      )}
-
-      {activeTab === "profile" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <div className="space-y-6">
-            {operatorProfileCard}
-            {architectureReferenceCard}
+        )}
+        {activeTab === "integrations" && integrationsCard}
+        {activeTab === "api" && (
+          <div className="grid items-start gap-6 xl:grid-cols-3">
+            <div className="min-w-0 xl:col-span-2">{apiWebhooksCard}</div>
+            {webhookSnippetsCard}
           </div>
-          <div className="space-y-6">{alertPoliciesCard}</div>
-        </div>
-      )}
+        )}
+      </fieldset>
 
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className={`fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:max-w-md flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs font-medium shadow-lg animate-slide-in-right ${
+          className={`fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:max-w-md flex items-center justify-between gap-3 px-4 py-3 rounded-xl border bg-card text-sm font-semibold shadow-sm animate-slide-in-right ${
             toast.type === "success"
-              ? "bg-success/10 border-success/25 text-success-foreground"
+              ? "border-success/25 text-success-foreground"
               : toast.type === "error"
-              ? "bg-destructive/5 border-destructive/25 text-critical-foreground"
-              : "bg-primary/5 border-primary/20 text-info-foreground"
+              ? "border-destructive/25 text-critical-foreground"
+              : "border-primary/20 text-info-foreground"
           }`}
         >
           <div className="flex min-w-0 items-center gap-2">

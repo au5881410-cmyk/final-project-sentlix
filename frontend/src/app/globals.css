@@ -2,6 +2,7 @@
 @import "./design-tokens.css";
 
 @theme static {
+  --color-sidebar: #0f172a;
   --color-success: #16a34a;
   --color-success-foreground: #166534;
   --color-warning: #d97706;
@@ -95,12 +96,12 @@
   }
 
   .ds-button-primary {
-    background: var(--color-accent);
-    color: var(--color-on-accent);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
   }
 
   .ds-button-primary:hover:not(:disabled, [aria-disabled="true"]) {
-    background: color-mix(in srgb, var(--color-accent) 90%, var(--color-on-accent));
+    background: color-mix(in srgb, var(--color-primary) 86%, var(--color-foreground));
   }
 
   .ds-button-secondary {
@@ -138,7 +139,7 @@
     min-width: 0;
     min-height: 2.5rem;
     padding: var(--space-md) var(--space-lg);
-    border: 1px solid color-mix(in srgb, var(--color-muted-foreground) 70%, var(--color-border));
+    border: 1px solid color-mix(in srgb, var(--color-muted-foreground) 65%, var(--color-border));
     border-radius: var(--radius-lg);
     background: var(--color-card);
     color: var(--color-foreground);
@@ -161,7 +162,6 @@
 
   .ds-modal::backdrop {
     background: rgb(0 0 0 / 0.5);
-    backdrop-filter: blur(4px);
   }
 
   .ds-modal {
@@ -173,7 +173,8 @@
     border-radius: var(--radius-2xl);
     background: var(--color-card);
     color: var(--color-card-foreground);
-    box-shadow: var(--shadow-xl);
+    margin: auto;
+    box-shadow: var(--shadow-sm);
   }
 
   @media (width >= 40rem) {

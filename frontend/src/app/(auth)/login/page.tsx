@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { API_URL, clearApiCache, prefetchEndpoint } from "@/lib/api";
 
 export default function LoginPage() {
@@ -47,7 +47,7 @@ export default function LoginPage() {
     } catch (err: unknown) {
       let message = err instanceof Error ? err.message : "Failed to sign in.";
       if (message.toLowerCase().includes("failed to fetch")) {
-        message = `Cannot connect to backend server at ${API_URL}. Please ensure the backend is running and NEXT_PUBLIC_API_URL is configured correctly.`;
+        message = "We couldn’t reach SentinelX. Check your connection and try again.";
       }
       setErrorMessage(message);
     } finally {
@@ -56,10 +56,10 @@ export default function LoginPage() {
   };
 
   return (
-    <form className="space-y-5" onSubmit={handleLogin} noValidate={false}>
+    <form className="space-y-5" onSubmit={handleLogin}>
       <div>
-        <h1 className="ds-page-heading">Sign in to your workspace</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Use your analyst credentials or password manager to continue.</p>
+        <h1 className="ds-page-heading text-[2.125rem]">Welcome back</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Sign in to your SentinelX workspace.</p>
       </div>
 
       {errorMessage && (
@@ -74,7 +74,7 @@ export default function LoginPage() {
       )}
 
       <div>
-        <label htmlFor="email" className="mb-1.5 block text-sm font-semibold text-foreground">
+        <label htmlFor="email" className="mb-2 block text-sm font-semibold text-foreground">
           Email address
         </label>
         <input
@@ -82,16 +82,16 @@ export default function LoginPage() {
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="analyst@company.com"
+          placeholder="you@company.com"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="ds-input block w-full"
+          className="ds-input block min-h-12 w-full"
         />
       </div>
 
       <div>
-        <label htmlFor="password" className="mb-1.5 block text-sm font-semibold text-foreground">
+        <label htmlFor="password" className="mb-2 block text-sm font-semibold text-foreground">
           Password
         </label>
         <div className="relative">
@@ -104,52 +104,43 @@ export default function LoginPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="ds-input block w-full pr-12"
+            className="ds-input block min-h-12 w-full pr-12"
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
-            className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="absolute right-1.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             {showPassword ? (
-              <EyeOff className="w-4 h-4" aria-hidden="true" />
+              <EyeOff className="size-[18px]" aria-hidden="true" />
             ) : (
-              <Eye className="w-4 h-4" aria-hidden="true" />
+              <Eye className="size-[18px]" aria-hidden="true" />
             )}
           </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="flex items-center">
-          <input
-            id="remember-me"
-            name="remember-me"
-            type="checkbox"
-            className="size-4 cursor-pointer accent-primary"
-          />
-          <label htmlFor="remember-me" className="ml-2 cursor-pointer text-xs text-foreground">
-            Keep session active
-          </label>
-        </div>
-        <span className="text-xs text-muted-foreground">Contact admin for resets</span>
-      </div>
+      <details className="text-sm">
+        <summary className="w-fit font-semibold text-primary hover:underline">Forgot your password?</summary>
+        <p className="mt-2 text-muted-foreground">Contact your workspace administrator to reset your password.</p>
+      </details>
 
       <button
         type="submit"
         disabled={isLoading}
-        className="ds-button ds-button-primary w-full"
+        className="ds-button ds-button-primary min-h-12 w-full text-base"
       >
         {isLoading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
         <span>{isLoading ? "Signing in..." : "Sign in"}</span>
+        {!isLoading && <ArrowRight className="size-[18px]" aria-hidden="true" />}
       </button>
 
-      <div className="border-t border-border pt-4 text-center text-sm">
-        <span className="text-muted-foreground">Don&apos;t have an account? </span>
+      <div className="pt-1 text-center text-sm">
+        <span className="text-muted-foreground">First time setting up SentinelX? </span>
         <Link href="/register" className="font-semibold text-primary underline-offset-4 hover:underline">
-          Create one now
+          Create an account
         </Link>
       </div>
     </form>

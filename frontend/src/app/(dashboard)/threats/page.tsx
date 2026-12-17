@@ -3,6 +3,7 @@
 import { API_URL, apiFetch as fetch, getCachedData, setCachedData } from "@/lib/api";
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { TrafficSimulator } from "@/components/TrafficSimulator";
 import {
   ShieldAlert,
@@ -74,7 +75,15 @@ export default function ThreatDetectionPage() {
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [severityFilter, setSeverityFilter] = useState<string>("ALL");
+  const searchParams = useSearchParams();
+  const severityParam = searchParams.get("severity")?.toUpperCase() ?? "";
+  const severityFilter = ["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(severityParam) ? severityParam : "ALL";
+  const setSeverityFilter = (severity: string) => {
+    const url = new URL(window.location.href);
+    if (severity === "ALL") url.searchParams.delete("severity");
+    else url.searchParams.set("severity", severity);
+    window.history.replaceState(null, "", url);
+  };
   const [trafficFilter, setTrafficFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
@@ -121,9 +130,11 @@ export default function ThreatDetectionPage() {
         }
 
         if (modelRes.ok && !isCancelled) {
-          const modelJson = await modelRes.json();
-          setCachedData("/api/threats/model", modelJson);
-          setModelTelemetry(modelJson);
+          const modelJson: ThreatModelTelemetry | null = await modelRes.json();
+          if (modelJson?.metrics && Array.isArray(modelJson.features) && Array.isArray(modelJson.confusion_matrix)) {
+            setCachedData("/api/threats/model", modelJson);
+            setModelTelemetry(modelJson);
+          }
         }
       } catch (err) {
         console.error("Initial data load error:", err);
@@ -190,9 +201,9 @@ export default function ThreatDetectionPage() {
   );
   const avgConfidence = useMemo(() => {
     const valid = threats.filter((t) => typeof t.confidence === "number");
-    if (!valid.length) return 96.4;
+    if (!valid.length) return null;
     const sum = valid.reduce((acc, t) => {
-      const c = t.confidence ?? 0.95;
+      const c = t.confidence ?? 0;
       return acc + (c > 1 ? c : c * 100);
     }, 0);
     return Math.round(sum / valid.length);
@@ -376,7 +387,7 @@ export default function ThreatDetectionPage() {
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-2xl font-bold font-mono text-success-foreground">
-                {avgConfidence}%
+                {avgConfidence == null ? "—" : `${avgConfidence}%`}
               </span>
               <span className="text-xs text-emerald-700 font-semibold">Ensemble</span>
             </div>
@@ -398,14 +409,14 @@ export default function ThreatDetectionPage() {
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-2xl font-bold font-mono text-purple-700">
-                {modelTelemetry ? `${modelTelemetry.metrics.accuracy}%` : "94.2%"}
+                {modelTelemetry ? `${modelTelemetry.metrics.accuracy}%` : "—"}
               </span>
               <span className="text-xs font-mono font-semibold text-indigo-700">
-                {modelTelemetry ? `${modelTelemetry.metrics.latency_ms}ms` : "1.2ms"}
+                {modelTelemetry ? `${modelTelemetry.metrics.latency_ms}ms` : "—"}
               </span>
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              F1 {modelTelemetry ? `${modelTelemetry.metrics.f1_score}%` : "93.3%"} · Holdout benchmark
+              {modelTelemetry ? `F1 ${modelTelemetry.metrics.f1_score}% · Holdout benchmark` : loading ? "Loading model details…" : "Model details unavailable"}
             </div>
           </div>
         </div>
@@ -699,13 +710,14 @@ export default function ThreatDetectionPage() {
 
                         <td className="px-2.5 py-2.5 whitespace-nowrap">
                           <div className="flex items-center gap-1">
-                            <span
+                            <button
+                              type="button"
                               onClick={() => setSearchQuery(row.source)}
                               className="font-mono font-medium text-foreground cursor-pointer hover:text-primary transition-colors"
                               title="Click to filter by this IP"
                             >
                               {row.source}
-                            </span>
+                            </button>
                             <button
                               onClick={() => copyToClipboard(row.source)}
                               className="p-1 text-muted-foreground hover:text-foreground rounded"
@@ -727,18 +739,18 @@ export default function ThreatDetectionPage() {
                         <td className="px-2.5 py-2.5 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono font-semibold text-foreground text-[11px] w-10">
-                              {Number.isNaN(conf) ? "98.5%" : `${conf.toFixed(1)}%`}
+                              {Number.isNaN(conf) ? "—" : `${conf.toFixed(1)}%`}
                             </span>
                             <div className="w-12 h-1.5 bg-gray-200 rounded-full overflow-hidden">
                               <div
                                 className={`h-full ${
-                                  conf > 90 || Number.isNaN(conf)
+                                  conf > 90
                                     ? "bg-emerald-500"
                                     : conf > 70
                                     ? "bg-amber-500"
                                     : "bg-rose-500"
                                 }`}
-                                style={{ width: `${Number.isNaN(conf) ? 98.5 : Math.min(100, conf)}%` }}
+                                style={{ width: `${Number.isNaN(conf) ? 0 : Math.min(100, conf)}%` }}
                               />
                             </div>
                           </div>

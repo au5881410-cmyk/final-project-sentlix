@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
-import { API_URL } from "@/lib/api";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { API_URL, clearApiCache } from "@/lib/api";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -34,6 +34,7 @@ export default function RegisterPage() {
       }
 
       if (typeof window !== "undefined") {
+        clearApiCache();
         localStorage.setItem("sentinelx_token", data.token);
         localStorage.setItem("sentinelx_user", JSON.stringify(data.user));
       }
@@ -41,7 +42,7 @@ export default function RegisterPage() {
       router.push("/overview");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
-      setErrorMessage(message);
+      setErrorMessage(message.toLowerCase().includes("failed to fetch") ? "We couldn’t reach SentinelX. Check your connection and try again." : message);
     } finally {
       setIsLoading(false);
     }
@@ -50,8 +51,8 @@ export default function RegisterPage() {
   return (
     <form className="space-y-5" onSubmit={handleRegister}>
       <div>
-        <h1 className="ds-page-heading">Create analyst account</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Register to access SentinelX threat detection and security audits.</p>
+        <h1 className="ds-page-heading text-[2.125rem]">Set up your workspace</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Create the first account for this workspace. If your team already uses SentinelX, contact your administrator for access.</p>
       </div>
 
       {errorMessage && (
@@ -66,7 +67,7 @@ export default function RegisterPage() {
       )}
 
       <div>
-        <label htmlFor="name" className="mb-1.5 block text-sm font-semibold text-foreground">
+        <label htmlFor="name" className="mb-2 block text-sm font-semibold text-foreground">
           Full name
         </label>
         <input
@@ -78,12 +79,12 @@ export default function RegisterPage() {
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="ds-input block w-full"
+          className="ds-input block min-h-12 w-full"
         />
       </div>
 
       <div>
-        <label htmlFor="email" className="mb-1.5 block text-sm font-semibold text-foreground">
+        <label htmlFor="email" className="mb-2 block text-sm font-semibold text-foreground">
           Email address
         </label>
         <input
@@ -91,16 +92,16 @@ export default function RegisterPage() {
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="analyst@company.com"
+          placeholder="you@company.com"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="ds-input block w-full"
+          className="ds-input block min-h-12 w-full"
         />
       </div>
 
       <div>
-        <label htmlFor="password" className="mb-1.5 block text-sm font-semibold text-foreground">
+        <label htmlFor="password" className="mb-2 block text-sm font-semibold text-foreground">
           Password
         </label>
         <div className="relative">
@@ -113,19 +114,19 @@ export default function RegisterPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="ds-input block w-full pr-12"
+            className="ds-input block min-h-12 w-full pr-12"
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
-            className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="absolute right-1.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             {showPassword ? (
-              <EyeOff className="w-4 h-4" aria-hidden="true" />
+              <EyeOff className="size-[18px]" aria-hidden="true" />
             ) : (
-              <Eye className="w-4 h-4" aria-hidden="true" />
+              <Eye className="size-[18px]" aria-hidden="true" />
             )}
           </button>
         </div>
@@ -134,16 +135,17 @@ export default function RegisterPage() {
       <button
         type="submit"
         disabled={isLoading}
-        className="ds-button ds-button-primary w-full"
+        className="ds-button ds-button-primary min-h-12 w-full text-base"
       >
         {isLoading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-        <span>{isLoading ? "Creating account..." : "Create Account"}</span>
+        <span>{isLoading ? "Creating account..." : "Create account"}</span>
+        {!isLoading && <ArrowRight className="size-[18px]" aria-hidden="true" />}
       </button>
 
-      <div className="border-t border-border pt-4 text-center text-sm">
+      <div className="pt-1 text-center text-sm">
         <span className="text-muted-foreground">Already have an account? </span>
         <Link href="/login" className="font-semibold text-primary underline-offset-4 hover:underline">
-          Sign in instead
+          Sign in
         </Link>
       </div>
     </form>

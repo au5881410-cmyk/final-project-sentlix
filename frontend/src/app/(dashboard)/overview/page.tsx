@@ -4,13 +4,14 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { API_URL, WS_URL, apiFetch, getCachedData, setCachedData, websocketProtocols } from "@/lib/api";
 import { TrafficSimulator } from "@/components/TrafficSimulator";
-import { HoverCard, HoverTileOverlay } from "@/components/ui/HoverCard";
+import { HoverCard } from "@/components/ui/HoverCard";
 import {
   Activity,
   ArrowUpRight,
   Check,
   CheckCircle2,
-  ChevronRight,
+  Info,
+  ScanLine,
   Copy,
   FlaskConical,
   Loader2,
@@ -19,132 +20,8 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-
-interface OverviewData {
-  generated_at?: string;
-  stats: {
-    threats: number;
-    open_threats?: number;
-    threats_24h?: number;
-    critical: number;
-    open_critical?: number;
-    risk_score: number;
-    cloud_security_score: number;
-    active_alerts?: number;
-    open_audit_findings?: number;
-    pipeline_pass_rate?: number | null;
-  };
-  posture?: {
-    grade: "A" | "B" | "C" | "D" | "F";
-    label: string;
-    breakdown: {
-      threat_risk: number;
-      cloud_risk: number;
-      audit_risk: number;
-      iam_risk: number;
-      infra_risk: number;
-    };
-    top_assets: { name: string; score: number }[];
-  };
-  trends: {
-    threats: { direction: string; value: string; current?: number; previous?: number };
-    critical: { direction: string; value: string; current?: number; previous?: number };
-    cloud_security_score: { direction: string; value: string; current?: number; previous?: number };
-  };
-  threat_distribution: { label: string; count: number }[];
-  severity_distribution?: { name: string; key: string; value: number }[];
-  timeline?: {
-    date: string;
-    label: string;
-    critical: number;
-    high: number;
-    medium: number;
-    low: number;
-    total: number;
-  }[];
-  top_sources?: {
-    source: string;
-    count: number;
-    max_severity: string;
-    last_seen: string;
-    types: string[];
-    simulated: boolean;
-  }[];
-  cspm?: {
-    score: number;
-    total: number;
-    open: number;
-    resolved: number;
-    by_severity: Record<string, number>;
-    last_scan: string | null;
-    top_open: { id: string; finding: string; resource: string; severity: string }[];
-  };
-  alerts?: {
-    active: number;
-    total: number;
-    by_severity: Record<string, number>;
-    recent: {
-      id: string;
-      title: string;
-      severity: string;
-      source: string;
-      message: string;
-      status: string;
-      time: string;
-    }[];
-  };
-  audit?: {
-    open: number;
-    total: number;
-    by_severity: Record<string, number>;
-    latest_report: { id: string; target: string; time: string; completed_stages: number } | null;
-    top_open: { id: string; title: string; target: string; severity: string }[];
-  };
-  pipeline?: {
-    total: number;
-    passed: number;
-    failed: number;
-    pass_rate: number | null;
-    recent: { id: string; commit_sha: string; branch: string; developer: string; status: string; time: string }[];
-  };
-  system?: {
-    cpu_usage: number;
-    memory_usage: number;
-    api_latency: number;
-    network_rx?: number;
-    network_tx?: number;
-    time: string;
-  } | null;
-  ai?: {
-    configured: boolean;
-    provider?: string;
-    engine: string;
-  };
-  recent_events: {
-    id: string;
-    time: string;
-    timestamp?: string;
-    type: string;
-    source: string;
-    destination?: string;
-    confidence?: number;
-    severity: string;
-    status: string;
-    simulated: boolean;
-  }[];
-  risk_trend: { date: string; score: number }[];
-}
+import { SecuritySummary, ActivityDetails } from "./SecuritySummary";
+import type { OverviewData } from "./overview";
 
 function SeverityDot({ severity }: { severity: string }) {
   const sev = (severity || "").toUpperCase();
@@ -158,25 +35,9 @@ function SeverityDot({ severity }: { severity: string }) {
       : { dot: "bg-slate-400", text: "text-muted-foreground" };
 
   return (
-    <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide ${style.text}`}>
+    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide ${style.text}`}>
       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`} />
       {sev || "INFO"}
-    </span>
-  );
-}
-
-function TrendTag({ direction, value }: { direction?: string; value?: string }) {
-  if (!value || direction === "flat") {
-    return <span className="text-[11px] font-mono text-muted-foreground">0 vs 7d</span>;
-  }
-  const isUp = direction === "up";
-  return (
-    <span
-      className={`text-[11px] font-mono font-medium ${
-        isUp ? "text-critical-foreground" : "text-emerald-700"
-      }`}
-    >
-      {value} vs 7d
     </span>
   );
 }
@@ -190,8 +51,17 @@ function formatSyncTime(iso?: string): string {
   }
 }
 
+async function requestOverview(signal?: AbortSignal): Promise<OverviewData> {
+  const response = await apiFetch(`${API_URL}/api/overview`, { signal });
+  if (!response.ok) throw new Error("Overview unavailable");
+  const data: OverviewData = await response.json();
+  if (!data.stats || !Array.isArray(data.threat_distribution)) throw new Error("Missing metrics");
+  return data;
+}
+
 export default function OverviewPage() {
   const [data, setData] = useState<OverviewData | null>(() => getCachedData<OverviewData>("/api/overview"));
+  const [loadError, setLoadError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
   const [showAttackLab, setShowAttackLab] = useState(false);
@@ -215,44 +85,34 @@ export default function OverviewPage() {
     }, 4000);
   }, []);
 
-  const fetchOverview = useCallback(async () => {
-    try {
-      const res = await apiFetch(`${API_URL}/api/overview`);
-      if (res.ok) {
-        const json = await res.json();
-        setCachedData("/api/overview", json);
-        setData(json);
+  const fetchOverview = useCallback((signal?: AbortSignal) =>
+    requestOverview(signal).then(result => {
+      if (signal?.aborted) return false;
+      setCachedData("/api/overview", result);
+      setData(result);
+      setLoadError(false);
+      return true;
+    }).catch(() => {
+      if (!signal?.aborted) {
+        setActionFeedback(message => message === "Overview updated." ? null : message);
+        setLoadError(true);
       }
-    } catch (err) {
-      console.error("Failed to load overview data:", err);
-    }
-  }, []);
+      return false;
+    }), []);
 
   const handleManualRefresh = async () => {
+    setActionFeedback(null);
     setIsRefreshing(true);
-    await fetchOverview();
+    const refreshed = await fetchOverview();
     setIsRefreshing(false);
-    showFeedback("Telemetry synchronized.");
+    if (refreshed) showFeedback("Overview updated.");
   };
 
   useEffect(() => {
     let isCancelled = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const loadInitialData = async () => {
-      try {
-        const res = await apiFetch(`${API_URL}/api/overview`);
-        if (res.ok && !isCancelled) {
-          const json = await res.json();
-          setCachedData("/api/overview", json);
-          setData(json);
-        }
-      } catch (err) {
-        console.error("Failed to load overview data:", err);
-      }
-    };
-
-    void loadInitialData();
+    const controller = new AbortController();
+    void fetchOverview(controller.signal);
 
     const connectWs = () => {
       try {
@@ -279,7 +139,7 @@ export default function OverviewPage() {
                   `New event detected: ${msg.threat?.type || "Anomaly"} from ${msg.threat?.source || "external source"}`
                 );
               }
-              void fetchOverview();
+              void fetchOverview(controller.signal);
             }
           } catch {
             return;
@@ -302,10 +162,11 @@ export default function OverviewPage() {
     };
 
     connectWs();
-    const interval = setInterval(() => void fetchOverview(), 10000);
+    const interval = setInterval(() => void fetchOverview(controller.signal), 10000);
 
     return () => {
       isCancelled = true;
+      controller.abort();
       clearInterval(interval);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (wsRef.current) wsRef.current.close();
@@ -371,6 +232,7 @@ export default function OverviewPage() {
   };
 
   const handleRemediateCspm = async (findingId: string, resource: string) => {
+    if (!window.confirm(`Apply the suggested policy to ${resource}?`)) return;
     setRemediatingCspmId(findingId);
     try {
       const res = await apiFetch(`${API_URL}/api/cspm/remediate`, {
@@ -403,18 +265,34 @@ export default function OverviewPage() {
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedIp(text);
-    setTimeout(() => setCopiedIp((cur) => (cur === text ? null : cur)), 2000);
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIp(text);
+      setTimeout(() => setCopiedIp(cur => cur === text ? null : cur), 2000);
+    } catch {
+      showFeedback("Couldn’t copy this address. Select and copy it manually.");
+    }
   };
 
-  if (!data || !data.stats) {
+  if (!data?.stats) {
     return (
-      <div className="max-w-[1440px] mx-auto py-20 flex flex-col items-center justify-center gap-2.5 text-muted-foreground">
-        <Loader2 className="w-6 h-6 text-primary animate-spin" />
-        <p className="text-sm font-medium text-foreground">Loading security posture...</p>
-        <p className="text-xs text-muted-foreground">Fetching threat events, cloud posture, and system metrics.</p>
+      <div className="mx-auto max-w-[1440px]">
+        <h1 className="ds-page-heading">Security overview</h1>
+        {loadError ? (
+          <div role="alert" className="ds-panel mt-6 space-y-4 p-8 text-center">
+            <p>We couldn’t load your security overview. Check your connection and try again.</p>
+            <button type="button" onClick={handleManualRefresh} disabled={isRefreshing} className="ds-button ds-button-primary">
+              {isRefreshing ? "Trying again…" : "Try again"}
+            </button>
+          </div>
+        ) : (
+          <div role="status" className="mt-6 grid animate-pulse grid-cols-2 gap-5 xl:grid-cols-4">
+            <span className="sr-only">Loading security overview…</span>
+            {[1,2,3,4].map(i => <div key={i} className="h-36 rounded-xl bg-muted" />)}
+            <div className="col-span-full h-80 rounded-xl bg-muted" />
+          </div>
+        )}
       </div>
     );
   }
@@ -433,118 +311,43 @@ export default function OverviewPage() {
     return matchesSearch && matchesSeverity && matchesStatus;
   });
 
-  const timelineChartData =
-    data.timeline && data.timeline.length > 0
-      ? data.timeline
-      : (data.risk_trend || []).map((r) => ({
-          date: r.date,
-          label: r.date,
-          critical: Math.round(r.score / 25),
-          high: 0,
-          medium: 0,
-          low: 0,
-          total: Math.round(r.score / 25),
-        }));
-
-  const riskScore = data.stats.risk_score;
-  const grade =
-    data.posture?.grade ||
-    (riskScore < 20 ? "A" : riskScore < 40 ? "B" : riskScore < 60 ? "C" : riskScore < 80 ? "D" : "F");
-  const postureLabel =
-    data.posture?.label ||
-    (riskScore >= 70 ? "Elevated Risk" : riskScore >= 40 ? "Moderate Risk" : "Good Posture");
-
-  const gradeBadgeStyle: Record<string, string> = {
-    A: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    B: "bg-blue-50 text-blue-700 border-blue-200",
-    C: "bg-amber-50 text-amber-700 border-amber-200",
-    D: "bg-orange-50 text-orange-700 border-orange-200",
-    F: "bg-red-50 text-red-700 border-red-200",
-  };
-  const gradeBarStyle: Record<string, string> = {
-    A: "bg-emerald-600",
-    B: "bg-primary",
-    C: "bg-amber-500",
-    D: "bg-orange-500",
-    F: "bg-red-600",
-  };
-
-  const totalRuns = data.pipeline?.total ?? 0;
-  const passedRuns = data.pipeline?.passed ?? 0;
-  const passRate = data.pipeline?.pass_rate ?? data.stats.pipeline_pass_rate;
-
-  const latestPipeline = data.pipeline?.recent?.[0] ?? null;
-  const totalVectors = data.threat_distribution.reduce((acc, curr) => acc + curr.count, 0);
   const syncedAt = formatSyncTime(data.generated_at);
-
-  const aiProviderLabel = data.ai?.configured
-    ? data.ai.provider && data.ai.provider !== "Local Summary Mode"
-      ? data.ai.provider
-      : data.ai.engine.replace("Google ", "")
-    : "Local Summary";
-
   return (
-    <div className="min-w-0 max-w-[1440px] mx-auto space-y-6 pb-12">
-      <header className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-4 border-b border-border">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="ds-page-heading">Security Overview</h1>
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground bg-background border border-border px-2 py-0.5 rounded-md">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${wsConnected ? "bg-emerald-600" : "bg-amber-500"}`}
-              />
-              {wsConnected ? "Live stream" : "Polling (10s)"}
-            </span>
-            {syncedAt && (
-              <span className="text-xs font-mono text-muted-foreground tabular-nums">
-                Updated {syncedAt}
-              </span>
-            )}
+    <div className="mx-auto min-w-0 max-w-[1440px] space-y-5 pb-12">
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-1">
+        <div>
+          <h1 className="ds-page-heading">Security overview</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+            <span className={`size-2 rounded-full ${loadError ? "bg-warning" : wsConnected ? "bg-success" : "bg-primary"}`} />
+            {loadError ? "Updates paused" : wsConnected ? "Live updates" : "Checks every 10 seconds"}
+            {syncedAt && <span>· Updated {syncedAt}</span>}
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            Consolidated threat detection, cloud compliance posture, DevSecOps audits, and incident triage.
-          </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowAttackLab((v) => !v)}
-            aria-expanded={showAttackLab}
-            className="ds-button ds-button-quiet"
-          >
-            <FlaskConical className="w-3.5 h-3.5" />
-            <span>{showAttackLab ? "Hide Attack Lab" : "Attack Lab"}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={handleManualRefresh} disabled={isRefreshing} aria-label="Refresh overview" title="Refresh overview"
+            className="ds-button ds-button-quiet px-3">
+            <RefreshCw className={`size-4 ${isRefreshing ? "animate-spin" : ""}`} aria-hidden="true" />
           </button>
-
-          <button
-            type="button"
-            onClick={handleManualRefresh}
-            disabled={isRefreshing}
-            className="ds-button ds-button-secondary"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-muted-foreground ${isRefreshing ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
+          <button type="button" onClick={() => setShowAttackLab(v => !v)} aria-expanded={showAttackLab}
+            className="ds-button ds-button-quiet max-sm:px-3">
+            <FlaskConical className="size-4" aria-hidden="true" />
+            {showAttackLab ? "Hide lab" : "Test lab"}
           </button>
-
-          <Link
-            href="/devsecops"
-            className="ds-button ds-button-primary"
-          >
-            <span>Run Security Audit</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
+          <Link href="/devsecops" className="ds-button ds-button-primary max-sm:px-3">
+            <ScanLine className="size-4" aria-hidden="true" />Run audit
           </Link>
         </div>
       </header>
+      {loadError && <p role="alert" className="ds-panel p-4 text-sm text-warning-foreground">Couldn’t refresh. Showing the last available results.</p>}
 
       {(actionFeedback || lastNotification) && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-md bg-background border border-border text-xs text-foreground"
+          className="fixed inset-x-4 bottom-4 z-40 flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground shadow-sm sm:left-auto sm:max-w-md"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
-            <span className="truncate">{actionFeedback || lastNotification}</span>
+            <Info className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="wrap-anywhere">{actionFeedback || lastNotification}</span>
           </div>
           <button
             type="button"
@@ -564,431 +367,15 @@ export default function OverviewPage() {
         <TrafficSimulator onComplete={() => void fetchOverview()} />
       )}
 
-      <section
-        aria-label="Key security metrics"
-        className="ds-panel grid grid-cols-1 gap-px overflow-hidden bg-border sm:grid-cols-2 xl:grid-cols-5"
-      >
-        <Link
-          href="/threats"
-          className="relative min-w-0 group bg-card p-4 transition-colors duration-200 hover:bg-muted focus-visible:outline-offset-[-2px] flex flex-col justify-between gap-2"
-        >
-          <HoverTileOverlay accent="blue" />
-          <div className="relative z-10 flex flex-col justify-between gap-2 h-full">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-              <span>Total Threats</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-semibold font-mono tabular-nums text-foreground">
-                {data.stats.threats}
-              </span>
-              <TrendTag direction={data.trends.threats?.direction} value={data.trends.threats?.value} />
-            </div>
-            <div className="text-[11px] text-muted-foreground tabular-nums">
-              {data.stats.open_threats ?? 0} open · {data.stats.threats_24h ?? 0} last 24h
-            </div>
-          </div>
-        </Link>
-
-        <Link
-          href="/threats"
-          className="relative min-w-0 group bg-card p-4 transition-colors duration-200 hover:bg-muted focus-visible:outline-offset-[-2px] flex flex-col justify-between gap-2"
-        >
-          <HoverTileOverlay accent="rose" />
-          <div className="relative z-10 flex flex-col justify-between gap-2 h-full">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-              <span>Critical Events</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-critical-foreground group-hover:translate-x-0.5 transition-all" />
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span
-                className={`text-2xl font-semibold font-mono tabular-nums ${
-                  data.stats.critical > 0 ? "text-critical-foreground" : "text-foreground"
-                }`}
-              >
-                {data.stats.critical}
-              </span>
-              <TrendTag direction={data.trends.critical?.direction} value={data.trends.critical?.value} />
-            </div>
-            <div className="text-[11px] text-muted-foreground tabular-nums">
-              {data.stats.open_critical ?? 0} requiring triage
-            </div>
-          </div>
-        </Link>
-
-        <Link
-          href="/cspm"
-          className="relative min-w-0 group bg-card p-4 transition-colors duration-200 hover:bg-muted focus-visible:outline-offset-[-2px] flex flex-col justify-between gap-2"
-        >
-          <HoverTileOverlay accent="emerald" />
-          <div className="relative z-10 flex flex-col justify-between gap-2 h-full">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-              <span>Cloud Posture</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-success-foreground group-hover:translate-x-0.5 transition-all" />
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-semibold font-mono tabular-nums text-foreground">
-                {data.stats.cloud_security_score}%
-              </span>
-              <span className="text-[11px] font-mono text-emerald-700 font-medium">
-                {data.cspm?.resolved ?? 0} fixed
-              </span>
-            </div>
-            <div className="text-[11px] text-muted-foreground tabular-nums">
-              {data.cspm?.open ?? 0} open misconfigurations
-            </div>
-          </div>
-        </Link>
-
-        <Link
-          href="/alerts"
-          className="relative min-w-0 group bg-card p-4 transition-colors duration-200 hover:bg-muted focus-visible:outline-offset-[-2px] flex flex-col justify-between gap-2"
-        >
-          <HoverTileOverlay accent="amber" />
-          <div className="relative z-10 flex flex-col justify-between gap-2 h-full">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-              <span>Active Alerts</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-warning-foreground group-hover:translate-x-0.5 transition-all" />
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-semibold font-mono tabular-nums text-foreground">
-                {data.stats.active_alerts ?? data.alerts?.active ?? 0}
-              </span>
-              <span className="text-[11px] font-mono text-muted-foreground">
-                <span className="text-critical-foreground font-medium">{data.alerts?.by_severity?.CRITICAL ?? 0}C</span> /{" "}
-                <span className="text-warning-foreground font-medium">{data.alerts?.by_severity?.HIGH ?? 0}H</span>
-              </span>
-            </div>
-            <div className="text-[11px] text-muted-foreground">Open incident queue</div>
-          </div>
-        </Link>
-
-        <Link
-          href="/devsecops"
-          className="relative min-w-0 group bg-card p-4 transition-colors duration-200 hover:bg-muted focus-visible:outline-offset-[-2px] flex flex-col justify-between gap-2"
-        >
-          <HoverTileOverlay accent="violet" />
-          <div className="relative z-10 flex flex-col justify-between gap-2 h-full">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-              <span>CI/CD Gate Pass</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-violet-600 group-hover:translate-x-0.5 transition-all" />
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-2xl font-semibold font-mono tabular-nums text-foreground">
-                {passRate != null ? `${passRate}%` : "—"}
-              </span>
-              <span className="text-[11px] font-mono text-muted-foreground">
-                {totalRuns > 0 ? `${passedRuns}/${totalRuns}` : "No runs"}
-              </span>
-            </div>
-            <div className="text-[11px] text-muted-foreground">
-              {data.stats.open_audit_findings ?? data.audit?.open ?? 0} open audit findings
-            </div>
-          </div>
-        </Link>
-      </section>
-
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        <HoverCard accent="amber" className="xl:col-span-7 flex flex-col">
-          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">Security Posture & Risk Breakdown</h2>
-              <p className="text-xs text-muted-foreground">Composite exposure across threats, cloud configuration, and audits</p>
-            </div>
-            <Link
-              href="/analytics"
-              className="text-xs font-medium text-primary hover:text-blue-700 hover:underline shrink-0"
-            >
-              Risk report →
-            </Link>
-          </div>
-
-          <div className="p-5 space-y-5 flex-1 flex flex-col justify-between">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div
-                  className={`w-12 h-12 rounded-lg border flex flex-col items-center justify-center shrink-0 ${
-                    gradeBadgeStyle[grade] || gradeBadgeStyle.C
-                  }`}
-                >
-                  <span className="text-[9px] font-semibold uppercase tracking-wider leading-none opacity-80">
-                    Grade
-                  </span>
-                  <span className="text-xl font-bold leading-none mt-0.5 font-mono">{grade}</span>
-                </div>
-                <div className="min-w-0">
-                  <div className="text-base font-semibold text-foreground">{postureLabel}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {riskScore < 30
-                      ? "Low overall exposure across monitored environments."
-                      : riskScore < 60
-                      ? "Moderate exposure — review open drift and audit items."
-                      : "Elevated exposure — prioritize untriaged critical incidents."}
-                  </div>
-                </div>
-              </div>
-
-              <div className="sm:text-right shrink-0">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground block">
-                  Risk Index
-                </span>
-                <div className="text-2xl font-semibold font-mono tabular-nums text-foreground">
-                  {riskScore}
-                  <span className="text-sm font-normal text-muted-foreground"> / 100</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
-                <div
-                  className={`h-full transition-[width] duration-200 ${gradeBarStyle[grade] || gradeBarStyle.C}`}
-                  style={{ width: `${Math.min(100, Math.max(4, riskScore))}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-[10px] font-mono text-muted-foreground">
-                <span>0 Hardened</span>
-                <span>25 Low</span>
-                <span>50 Moderate</span>
-                <span>75 Elevated</span>
-                <span>100 Critical</span>
-              </div>
-            </div>
-
-            {data.posture?.breakdown && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-border">
-                {[
-                  { label: "Threat Risk", value: data.posture.breakdown.threat_risk, bar: "bg-red-600" },
-                  { label: "Cloud Posture", value: data.posture.breakdown.cloud_risk, bar: "bg-amber-500" },
-                  { label: "Audit & Recon", value: data.posture.breakdown.audit_risk, bar: "bg-primary" },
-                ].map((pillar) => (
-                  <div key={pillar.label} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground font-medium">{pillar.label}</span>
-                      <span className="font-mono font-semibold text-foreground tabular-nums">
-                        {pillar.value}
-                        <span className="text-muted-foreground font-normal">/50</span>
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${pillar.bar}`}
-                        style={{ width: `${Math.min(100, (pillar.value / 50) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </HoverCard>
-
-        <HoverCard accent="indigo" className="xl:col-span-5 flex flex-col">
-          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">System & Sensor Health</h2>
-              <p className="text-xs text-muted-foreground">Live inspection engine telemetry and coverage</p>
-            </div>
-            <Link
-              href="/monitoring"
-              className="text-xs font-medium text-primary hover:text-blue-700 hover:underline shrink-0"
-            >
-              Metrics →
-            </Link>
-          </div>
-
-          <div className="divide-y divide-border text-xs flex-1">
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <span className="text-muted-foreground font-medium shrink-0">CPU Utilization</span>
-              <div className="flex items-center gap-3 flex-1 max-w-[200px]">
-                <div className="h-1.5 flex-1 bg-muted rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-primary rounded-full"
-                    style={{ width: `${Math.min(100, data.system?.cpu_usage ?? 18.4)}%` }}
-                  />
-                </div>
-                <span className="font-mono font-semibold text-foreground tabular-nums w-11 text-right">
-                  {data.system?.cpu_usage ?? 18.4}%
-                </span>
-              </div>
-            </div>
-
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <span className="text-muted-foreground font-medium shrink-0">Memory Allocation</span>
-              <div className="flex items-center gap-3 flex-1 max-w-[200px]">
-                <div className="h-1.5 flex-1 bg-muted rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-slate-700 rounded-full"
-                    style={{ width: `${Math.min(100, data.system?.memory_usage ?? 42.1)}%` }}
-                  />
-                </div>
-                <span className="font-mono font-semibold text-foreground tabular-nums w-11 text-right">
-                  {data.system?.memory_usage ?? 42.1}%
-                </span>
-              </div>
-            </div>
-
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <span className="text-muted-foreground font-medium">Gateway Latency & I/O</span>
-              <span className="font-mono text-foreground tabular-nums">
-                <strong className="font-semibold">{data.system?.api_latency ?? 12.3} ms</strong>
-                <span className="text-muted-foreground mx-1.5">·</span>
-                <span className="text-muted-foreground">
-                  {data.system?.network_rx ?? 124}/{data.system?.network_tx ?? 86} KB/s
-                </span>
-              </span>
-            </div>
-
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <span className="text-muted-foreground font-medium">Latest Audit Target</span>
-              {data.audit?.latest_report ? (
-                <Link
-                  href="/devsecops"
-                  className="font-mono text-foreground hover:text-primary truncate max-w-[200px]"
-                  title={data.audit.latest_report.target}
-                >
-                  {data.audit.latest_report.target}
-                </Link>
-              ) : (
-                <span className="text-muted-foreground">No audit recorded</span>
-              )}
-            </div>
-
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <span className="text-muted-foreground font-medium">Latest CI/CD Gate</span>
-              {latestPipeline ? (
-                <span className="inline-flex items-center gap-2 font-mono text-foreground truncate">
-                  <span>{latestPipeline.commit_sha.slice(0, 7)}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
-                      (latestPipeline.status || "").toUpperCase().includes("FAIL")
-                        ? "bg-red-50 text-red-700 border border-red-200"
-                        : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                    }`}
-                  >
-                    {latestPipeline.status}
-                  </span>
-                </span>
-              ) : (
-                <span className="text-muted-foreground font-mono">Standing by</span>
-              )}
-            </div>
-
-            <div className="px-5 py-3 flex items-center justify-between gap-4">
-              <span className="text-muted-foreground font-medium">Analysis Assistant</span>
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-foreground">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      data.ai?.configured ? "bg-emerald-600" : "bg-amber-500"
-                    }`}
-                  />
-                  {aiProviderLabel}
-                </span>
-                <Link
-                  href="/assistant"
-                  className="text-primary hover:text-blue-700 font-medium hover:underline"
-                >
-                  Open →
-                </Link>
-              </div>
-            </div>
-          </div>
-        </HoverCard>
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        <HoverCard accent="blue" className="xl:col-span-8 flex flex-col">
-          <div className="px-5 py-3.5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">Threat Activity (14 Days)</h2>
-              <p className="text-xs text-muted-foreground">Daily recorded security events grouped by severity</p>
-            </div>
-            <div className="flex items-center gap-3 text-[11px] text-muted-foreground shrink-0">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-red-600" /> Critical
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-amber-500" /> High
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-primary" /> Medium
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-xs bg-muted-foreground" /> Low
-              </span>
-            </div>
-          </div>
-
-          <div className="p-5">
-            <div className="h-[240px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={timelineChartData} margin={{ top: 4, right: 6, left: -12, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
-                  <XAxis dataKey="label" stroke="var(--color-muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-                  <YAxis stroke="var(--color-muted-foreground)" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--color-card)",
-                      borderRadius: "6px",
-                      border: "1px solid var(--color-border)",
-                      fontSize: "12px",
-                      boxShadow: "var(--shadow-sm)",
-                    }}
-                  />
-                  <Area isAnimationActive={false} type="monotone" dataKey="critical" stackId="1" stroke="var(--color-destructive)" fill="var(--color-destructive)" fillOpacity={0.18} strokeWidth={1.75} />
-                  <Area isAnimationActive={false} type="monotone" dataKey="high" stackId="1" stroke="var(--color-warning)" fill="var(--color-warning)" fillOpacity={0.18} strokeWidth={1.75} />
-                  <Area isAnimationActive={false} type="monotone" dataKey="medium" stackId="1" stroke="var(--color-primary)" fill="var(--color-primary)" fillOpacity={0.15} strokeWidth={1.75} />
-                  <Area isAnimationActive={false} type="monotone" dataKey="low" stackId="1" stroke="var(--color-muted-foreground)" fill="var(--color-muted-foreground)" fillOpacity={0.15} strokeWidth={1.5} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </HoverCard>
-
-        <HoverCard accent="violet" className="xl:col-span-4 flex flex-col">
-          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">Attack Vectors</h2>
-              <p className="text-xs text-muted-foreground">Classified by ML Random Forest IDS</p>
-            </div>
-            <span className="text-xs font-mono font-medium text-muted-foreground tabular-nums">
-              {totalVectors} total
-            </span>
-          </div>
-
-          <div className="p-5 flex-1 flex flex-col justify-between">
-            <div className="h-[240px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.threat_distribution} layout="vertical" margin={{ left: 0, right: 12, top: 4, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--color-border)" />
-                  <XAxis type="number" stroke="var(--color-muted-foreground)" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
-                  <YAxis dataKey="label" type="category" stroke="var(--color-muted-foreground)" fontSize={11} width={88} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    cursor={{ fill: "var(--color-background)" }}
-                    contentStyle={{
-                      backgroundColor: "var(--color-card)",
-                      borderRadius: "6px",
-                      border: "1px solid var(--color-border)",
-                      fontSize: "12px",
-                      boxShadow: "var(--shadow-sm)",
-                    }}
-                  />
-                  <Bar isAnimationActive={false} dataKey="count" fill="var(--color-primary)" radius={[0, 3, 3, 0]} barSize={16} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </HoverCard>
-      </div>
+      <SecuritySummary data={data} />
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
         <HoverCard accent="rose" className="flex flex-col">
-          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-5">
             <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-sm font-semibold text-foreground truncate">Active Alerts</h2>
-              <span className="text-[11px] font-mono font-medium px-1.5 py-0.5 rounded bg-muted text-foreground tabular-nums">
-                {data.alerts?.active ?? 0}
+              <h2 className="text-base font-bold text-foreground truncate">Active alerts</h2>
+              <span className="text-xs font-mono font-medium px-1.5 py-0.5 rounded bg-muted text-foreground tabular-nums">
+                {data.alerts?.active ?? "—"}
               </span>
             </div>
             <Link
@@ -1000,11 +387,13 @@ export default function OverviewPage() {
           </div>
 
           <div className="flex-1 divide-y divide-border">
-            {!data.alerts?.recent || data.alerts.recent.length === 0 ? (
+            {!data.alerts?.recent ? (
+              <p className="p-6 text-sm text-muted-foreground">Alert details unavailable.</p>
+            ) : data.alerts.recent.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground flex flex-col items-center justify-center min-h-[180px]">
                 <CheckCircle2 className="w-5 h-5 text-success-foreground mb-2" />
                 <p className="text-xs font-medium text-foreground">No open alerts</p>
-                <p className="text-xs text-muted-foreground mt-0.5">All monitored incident streams are currently clear.</p>
+                <p className="text-xs text-muted-foreground mt-0.5">There are no alerts to review right now.</p>
               </div>
             ) : (
               data.alerts.recent.slice(0, 4).map((alert) => (
@@ -1013,11 +402,11 @@ export default function OverviewPage() {
                   className="px-5 py-3 hover:bg-background/70 transition-colors flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                       <SeverityDot severity={alert.severity} />
-                      <h3 className="text-xs font-semibold text-foreground truncate">{alert.title}</h3>
+                      <h3 className="text-sm font-semibold text-foreground wrap-anywhere">{alert.title}</h3>
                     </div>
-                    <p className="text-[11px] text-muted-foreground truncate">
+                    <p className="text-xs text-muted-foreground truncate">
                       <span className="font-mono text-foreground">{alert.source}</span> · {alert.message}
                     </p>
                   </div>
@@ -1026,7 +415,7 @@ export default function OverviewPage() {
                     type="button"
                     onClick={() => handleResolveAlert(alert.id, alert.title)}
                     disabled={resolvingAlertId === alert.id}
-                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-card hover:bg-background text-foreground border border-border hover:border-slate-300 rounded-md transition-colors disabled:opacity-50"
+                    className="shrink-0 inline-flex min-h-9 items-center gap-1 px-2.5 py-1 text-xs font-medium bg-card hover:bg-background text-foreground border border-border hover:border-slate-300 rounded-md transition-colors disabled:opacity-50"
                   >
                     {resolvingAlertId === alert.id ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -1042,11 +431,11 @@ export default function OverviewPage() {
         </HoverCard>
 
         <HoverCard accent="emerald" className="flex flex-col">
-          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-5">
             <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-sm font-semibold text-foreground truncate">Cloud Policy Drift (CSPM)</h2>
-              <span className="text-[11px] font-mono font-medium px-1.5 py-0.5 rounded bg-muted text-foreground tabular-nums">
-                {data.cspm?.open ?? 0} open
+              <h2 className="text-base font-bold text-foreground truncate">Cloud findings</h2>
+              <span className="text-xs font-mono font-medium px-1.5 py-0.5 rounded bg-muted text-foreground tabular-nums">
+                {data.cspm?.open ?? "—"} open
               </span>
             </div>
             <div className="flex items-center gap-3 shrink-0">
@@ -1063,18 +452,20 @@ export default function OverviewPage() {
                 href="/cspm"
                 className="text-xs font-medium text-primary hover:text-blue-700 hover:underline"
               >
-                Open CSPM →
+                View all →
               </Link>
             </div>
           </div>
 
           <div className="flex-1 divide-y divide-border">
-            {!data.cspm?.top_open || data.cspm.top_open.length === 0 ? (
+            {!data.cspm?.top_open ? (
+              <p className="p-6 text-sm text-muted-foreground">Cloud findings unavailable.</p>
+            ) : data.cspm.top_open.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground flex flex-col items-center justify-center min-h-[180px]">
                 <ShieldCheck className="w-5 h-5 text-success-foreground mb-2" />
-                <p className="text-xs font-medium text-foreground">Cloud configurations compliant</p>
+                <p className="text-xs font-medium text-foreground">No open cloud findings</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  No open misconfigurations detected across AWS, GCP, or Azure checks.
+                  Review cloud settings to check for changes.
                 </p>
               </div>
             ) : (
@@ -1084,18 +475,18 @@ export default function OverviewPage() {
                   className="px-5 py-3 hover:bg-background/70 transition-colors flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                       <SeverityDot severity={finding.severity} />
-                      <h3 className="text-xs font-semibold text-foreground truncate">{finding.finding}</h3>
+                      <h3 className="text-sm font-semibold text-foreground wrap-anywhere">{finding.finding}</h3>
                     </div>
-                    <p className="text-[11px] font-mono text-muted-foreground truncate">{finding.resource}</p>
+                    <p className="text-xs font-mono text-muted-foreground truncate">{finding.resource}</p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => handleRemediateCspm(finding.id, finding.resource)}
                     disabled={remediatingCspmId === finding.id}
-                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-card hover:bg-background text-blue-700 border border-border hover:border-blue-300 rounded-md transition-colors disabled:opacity-50"
+                    className="shrink-0 inline-flex min-h-9 items-center gap-1 px-2.5 py-1 text-xs font-medium bg-card hover:bg-background text-blue-700 border border-border hover:border-blue-300 rounded-md transition-colors disabled:opacity-50"
                   >
                     {remediatingCspmId === finding.id ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -1114,13 +505,13 @@ export default function OverviewPage() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-muted-foreground shrink-0" />
-              <h2 id="recorded-threats" className="text-sm font-semibold text-foreground">Recorded Threat Incidents</h2>
-              <span className="text-[11px] font-mono font-medium px-1.5 py-0.5 rounded bg-muted text-foreground tabular-nums">
+              <h2 id="recorded-threats" className="text-sm font-semibold text-foreground">Recent threats</h2>
+              <span className="text-xs font-mono font-medium px-1.5 py-0.5 rounded bg-muted text-foreground tabular-nums">
                 {filteredEvents.length} / {recentEvents.length}
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Filter by source IP, severity, or status. Update triage status directly inline.
+              Find a recent event or update its status.
             </p>
           </div>
 
@@ -1148,7 +539,7 @@ export default function OverviewPage() {
             </div>
 
             <div role="group" aria-label="Incident severity" className="flex flex-wrap items-center rounded-lg border border-border bg-muted p-0.5 text-xs">
-              {["ALL", "CRITICAL", "HIGH", "MEDIUM"].map((sev) => (
+              {["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"].map((sev) => (
                 <button
                   key={sev}
                   type="button"
@@ -1181,13 +572,13 @@ export default function OverviewPage() {
 
         {data.top_sources && data.top_sources.length > 0 && (
           <div className="px-5 py-2.5 border-b border-border bg-background/60 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[11px] font-medium text-muted-foreground mr-1">Top source IPs:</span>
+            <span className="text-xs font-medium text-muted-foreground mr-1">Top source IPs:</span>
             {data.top_sources.slice(0, 5).map((actor) => {
               const active = searchQuery === actor.source;
               return (
                 <div
                   key={actor.source}
-                  className={`inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-md border text-[11px] transition-colors ${
+                  className={`inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-md border text-xs transition-colors ${
                     active
                       ? "bg-blue-50 border-blue-300 text-blue-800"
                       : "bg-card border-border text-foreground hover:border-slate-300"
@@ -1231,7 +622,7 @@ export default function OverviewPage() {
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="text-[11px] text-muted-foreground hover:text-foreground underline ml-1"
+                className="text-xs text-muted-foreground hover:text-foreground underline ml-1"
               >
                 Clear
               </button>
@@ -1241,7 +632,7 @@ export default function OverviewPage() {
 
         <div className="overflow-x-auto">
           <table aria-labelledby="recorded-threats" className="w-full text-left text-xs tabular-nums">
-            <thead className="text-[11px] text-muted-foreground uppercase tracking-wider bg-background/70 border-b border-border">
+            <thead className="text-xs text-muted-foreground uppercase tracking-wider bg-background/70 border-b border-border">
               <tr>
                 <th scope="col" className="px-4 py-2.5 font-semibold whitespace-nowrap">Event ID & Time</th>
                 <th scope="col" className="px-4 py-2.5 font-semibold whitespace-nowrap">Classification</th>
@@ -1277,7 +668,7 @@ export default function OverviewPage() {
                     <tr key={event.id} className="hover:bg-background/80 transition-colors">
                       <td className="px-4 py-2.5 whitespace-nowrap">
                         <div className="font-mono font-medium text-foreground">{event.id}</div>
-                        <div className="text-[11px] font-mono text-muted-foreground tabular-nums">{event.time}</div>
+                        <div className="text-xs font-mono text-muted-foreground tabular-nums">{event.time}</div>
                       </td>
 
                       <td className="px-4 py-2.5 whitespace-nowrap">
@@ -1290,7 +681,7 @@ export default function OverviewPage() {
                           )}
                         </div>
                         {event.confidence !== undefined && (
-                          <div className="text-[11px] font-mono text-muted-foreground tabular-nums">
+                          <div className="text-xs font-mono text-muted-foreground tabular-nums">
                             {Math.round(event.confidence * 100)}% confidence
                           </div>
                         )}
@@ -1314,7 +705,7 @@ export default function OverviewPage() {
                         </div>
                       </td>
 
-                      <td className="px-4 py-2.5 whitespace-nowrap font-mono text-[11px] text-muted-foreground">
+                      <td className="px-4 py-2.5 whitespace-nowrap font-mono text-xs text-muted-foreground">
                         {event.destination || "api-gateway:443"}
                       </td>
 
@@ -1333,7 +724,7 @@ export default function OverviewPage() {
                                 disabled={isUpdating}
                                 aria-pressed={isCurrent}
                                 onClick={() => handleUpdateThreatStatus(event.id, st)}
-                                className={`px-2 py-0.5 text-[11px] font-medium rounded transition-colors ${
+                                className={`px-2 py-0.5 text-xs font-medium rounded transition-colors ${
                                   isCurrent
                                     ? st === "Open"
                                       ? "bg-card text-red-700"
@@ -1379,10 +770,12 @@ export default function OverviewPage() {
             href="/threats"
             className="text-primary hover:text-blue-700 font-medium hover:underline inline-flex items-center gap-1"
           >
-            Open Threat Detection Console <ArrowUpRight className="w-3.5 h-3.5" />
+            View all threats <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
         </div>
       </HoverCard>
+
+      <ActivityDetails data={data} />
     </div>
   );
 }

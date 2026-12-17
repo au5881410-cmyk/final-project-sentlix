@@ -509,7 +509,7 @@ export default function AssistantPage() {
   };
 
   return (
-    <div className="ds-panel mx-auto flex h-[calc(100dvh-7rem)] min-h-[32rem] min-w-0 max-w-5xl flex-col overflow-hidden">
+    <div className="ds-panel mx-auto flex h-full min-h-[32rem] min-w-0 max-w-5xl flex-col overflow-hidden">
       <header className="flex flex-col justify-between gap-3 border-b border-border px-4 py-3 sm:px-5 xl:flex-row xl:items-center">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 bg-primary/10 border border-primary/20 rounded-xl flex items-center justify-center shrink-0">
