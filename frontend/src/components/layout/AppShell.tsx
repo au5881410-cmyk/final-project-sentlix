@@ -81,7 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 overflow-y-auto scroll-py-panel bg-background p-4 focus:outline-none sm:p-6 xl:p-8"
+          className="flex-1 overflow-y-auto scroll-py-panel bg-background p-4 scrollbar-thin scrollbar-thumb-muted-foreground/30 scrollbar-track-transparent focus:outline-none sm:p-6 xl:px-8"
         >
           {children}
         </main>

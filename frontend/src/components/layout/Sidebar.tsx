@@ -16,17 +16,20 @@ export function Sidebar({ onNavigate, children, compact = false }: {
 
   return (
     <aside className="flex h-full w-full flex-col bg-sidebar text-on-primary">
-      <div className={`flex h-16 shrink-0 items-center ${compact ? "justify-center" : "px-6"}`}>
+      <div className={`flex h-[calc(4rem+1px)] shrink-0 items-center border-b border-on-primary/10 ${compact ? "justify-center" : "px-6"}`}>
         <Link onClick={onNavigate} href="/overview" className="inline-flex rounded-md"><Brand compact={compact} /></Link>
         {children}
       </div>
-      <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-5 [@media(max-height:850px)]:gap-3 [@media(max-height:850px)]:py-3">
+      <nav
+        aria-label="Main navigation"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain scroll-py-2 p-3 scrollbar-thin scrollbar-thumb-muted/25 scrollbar-track-transparent [@media(min-height:50rem)]:gap-5 [@media(min-height:50rem)]:py-5"
+      >
         {navigation.map((section) => (
-          <div key={section.label} className="last:mt-auto last:border-t last:border-on-primary/15 last:pt-4">
-            <div className={compact || section.label === "Account" ? "sr-only" : "mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted/65"}>
+          <div key={section.label} className="shrink-0 last:mt-auto last:border-t last:border-on-primary/15 last:pt-3">
+            <div className={compact || section.label === "Account" ? "sr-only" : "mb-1.5 px-3 text-[11px] leading-4 font-bold uppercase tracking-[0.14em] text-muted/65"}>
               {section.label}
             </div>
-            <ul className="space-y-1 [@media(max-height:850px)]:space-y-0.5">
+            <ul className="space-y-0.5 [@media(min-height:50rem)]:space-y-1">
               {section.items.map(({ href, icon: Icon, label, endpoint }) => {
                 const active = pathname === href || pathname.startsWith(href + "/");
                 const prefetch = () => {
@@ -41,7 +44,7 @@ export function Sidebar({ onNavigate, children, compact = false }: {
                       onClick={onNavigate}
                       title={compact ? label : undefined}
                       aria-current={active ? "page" : undefined}
-                      className={`flex min-h-11 [@media(max-height:850px)]:min-h-10 [@media(max-height:760px)]:min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-on-primary ${compact ? "justify-center" : ""} ${
+                      className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-1.5 text-sm transition-colors focus-visible:outline-on-primary ${compact ? "justify-center lg:min-h-10" : "lg:min-h-[clamp(2.125rem,5.4dvh,2.75rem)]"} ${
                         active ? "bg-primary font-bold text-on-primary" : "font-medium text-muted/85 hover:bg-on-primary/10 hover:text-on-primary"
                       }`}
                     >

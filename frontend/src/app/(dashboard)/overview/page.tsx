@@ -278,7 +278,7 @@ export default function OverviewPage() {
   if (!data?.stats) {
     return (
       <div className="mx-auto max-w-[1440px]">
-        <h1 className="ds-page-heading">Security overview</h1>
+        <h1 className="ds-page-heading sm:text-[1.75rem]">Security overview</h1>
         {loadError ? (
           <div role="alert" className="ds-panel mt-6 space-y-4 p-8 text-center">
             <p>We couldn’t load your security overview. Check your connection and try again.</p>
@@ -287,9 +287,9 @@ export default function OverviewPage() {
             </button>
           </div>
         ) : (
-          <div role="status" className="mt-6 grid animate-pulse grid-cols-2 gap-5 xl:grid-cols-4">
+          <div role="status" className="mt-10 grid animate-pulse grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
             <span className="sr-only">Loading security overview…</span>
-            {[1,2,3,4].map(i => <div key={i} className="h-36 rounded-xl bg-muted" />)}
+            {[1,2,3,4].map(i => <div key={i} className="h-32 rounded-xl bg-muted" />)}
             <div className="col-span-full h-80 rounded-xl bg-muted" />
           </div>
         )}
@@ -313,14 +313,16 @@ export default function OverviewPage() {
 
   const syncedAt = formatSyncTime(data.generated_at);
   return (
-    <div className="mx-auto min-w-0 max-w-[1440px] space-y-5 pb-12">
-      <header className="flex flex-wrap items-center justify-between gap-4 pb-1">
+    <div className="@container mx-auto min-w-0 max-w-[1440px] space-y-4 pb-12">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="ds-page-heading">Security overview</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-            <span className={`size-2 rounded-full ${loadError ? "bg-warning" : wsConnected ? "bg-success" : "bg-primary"}`} />
-            {loadError ? "Updates paused" : wsConnected ? "Live updates" : "Checks every 10 seconds"}
-            {syncedAt && <span>· Updated {syncedAt}</span>}
+          <h1 className="ds-page-heading sm:text-[1.75rem]">Security overview</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-muted-foreground">
+            <span className="inline-flex items-center gap-2 font-medium">
+              <span className={`size-2 rounded-full ring-3 ${loadError ? "bg-warning ring-warning/10" : wsConnected ? "bg-success ring-success/10" : "bg-primary ring-primary/10"}`} />
+              {loadError ? "Updates paused" : wsConnected ? "Live updates" : "Checks every 10 seconds"}
+            </span>
+            {syncedAt && <span className="border-l border-border pl-3 leading-4 tabular-nums">Updated {syncedAt}</span>}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -369,7 +371,7 @@ export default function OverviewPage() {
 
       <SecuritySummary data={data} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
         <HoverCard accent="rose" className="flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-5">
             <div className="flex items-center gap-2 min-w-0">

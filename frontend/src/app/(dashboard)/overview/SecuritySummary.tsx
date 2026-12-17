@@ -42,17 +42,17 @@ function MetricCards({ data }: { data: OverviewData }) {
   ];
 
   return (
-    <section aria-label="Key security metrics" className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-4">
+    <section aria-label="Key security metrics" className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
       {cards.map(({ href, label, value, detail, icon: Icon, tone }) => (
-        <Link key={label} href={href} className="ds-panel group flex flex-col p-3 transition-colors hover:border-primary/50 sm:p-4 xl:p-5">
-          <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-muted-foreground sm:gap-3 sm:text-sm">
-            <span className={`grid size-8 place-items-center rounded-lg sm:size-9 ${tone}`}>
-              <Icon aria-hidden="true" className="size-[18px]" />
+        <Link key={label} href={href} className="ds-panel @container group flex flex-col p-3 shadow-sm transition-colors hover:border-primary/50 sm:p-4 xl:px-5">
+          <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-muted-foreground @min-[10rem]:gap-2.5 @min-[10rem]:text-sm">
+            <span className={`grid size-7 place-items-center rounded-lg @min-[10rem]:size-8 ${tone}`}>
+              <Icon aria-hidden="true" className="size-4.5" />
             </span>
-            <span className="max-xl:w-full">{label}</span>
-            <ArrowUpRight aria-hidden="true" className="ml-auto hidden size-4 transition-colors group-hover:text-primary xl:block" />
+            <span className="@max-[8rem]:w-full">{label}</span>
+            <ArrowUpRight aria-hidden="true" className="ml-auto hidden size-4 text-muted-foreground/75 transition-colors group-hover:text-primary @min-[11.5rem]:block" />
           </div>
-          <span className="mt-2 text-2xl font-extrabold tracking-tight tabular-nums sm:mt-3 sm:text-[2rem]">{value}</span>
+          <span className="mt-2 text-2xl leading-8 font-extrabold tracking-tight tabular-nums sm:text-[1.875rem]">{value}</span>
           <span className="mt-1 text-xs leading-5 text-muted-foreground sm:text-[13px]">{detail}</span>
         </Link>
       ))}
@@ -71,19 +71,19 @@ function RiskGauge({ data }: { data: OverviewData }) {
     { label: "Security audits", value: breakdown?.audit_risk, href: "/devsecops" },
   ];
   return (
-    <section className="ds-panel flex flex-col p-5 sm:p-6">
+    <section className="ds-panel flex flex-col p-4 shadow-sm @min-[52rem]:px-5">
       <header className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold tracking-tight">Risk score</h2>
         <Link href="/analytics" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
           Analytics <ArrowUpRight className="size-4" aria-hidden="true" />
         </Link>
       </header>
-      <div className="relative mx-auto my-4 w-52 max-w-full">
-        <svg aria-hidden="true" viewBox="0 0 210 134" className={tone}>
-          <g fill="none" strokeWidth="15" strokeLinecap="round" transform="rotate(165 105 103)">
+      <div className="relative mx-auto mt-3 mb-2 w-48 max-w-full">
+        <svg aria-hidden="true" viewBox="0 0 210 136" className={tone}>
+          <g fill="none" strokeWidth="14" strokeLinecap="round" transform="rotate(165 105 103)">
             <circle cx="105" cy="103" r="86" pathLength="360" stroke="var(--color-muted)" strokeDasharray="210 360" />
             {score > 0 && <circle cx="105" cy="103" r="86" pathLength="360" stroke="currentColor" strokeDasharray={`${score * 2.1} 360`} />}
-            <circle cx="191" cy="103" r="7.5" transform={`rotate(${score * 2.1} 105 103)`} stroke="currentColor" fill="var(--color-card)" strokeWidth="4" />
+            <circle cx="191" cy="103" r="7" transform={`rotate(${score * 2.1} 105 103)`} stroke="currentColor" fill="var(--color-card)" strokeWidth="4" />
           </g>
         </svg>
         <div className="absolute inset-x-0 bottom-0 text-center">
@@ -94,13 +94,16 @@ function RiskGauge({ data }: { data: OverviewData }) {
           {posture && <p className="mt-1 text-sm font-bold">{posture.label}</p>}
         </div>
       </div>
-      <p className="mb-2 text-center text-xs text-muted-foreground">{posture ? `Grade ${posture.grade} · ` : ""}Open issues add up to 100 points.</p>
+      <p className="mb-3 text-center text-xs text-muted-foreground">{posture ? `Grade ${posture.grade} · ` : ""}Based on open issues</p>
       {breakdown && (
-        <div className="mt-auto divide-y divide-border">
+        <div className="mt-auto divide-y divide-border border-t border-border">
           {categories.map(({ label, value, href }) => (
             <Link href={href} key={label} className="flex min-h-10 items-center gap-2 text-sm font-medium transition-colors hover:text-primary">
-              {label}
-              <span className="ml-auto font-bold tabular-nums">{value} <span className="font-medium text-muted-foreground">/ 50</span></span>
+              <span className="w-28">{label}</span>
+              <span aria-hidden="true" className="mx-1 h-1.5 flex-1 rounded-full bg-muted">
+                <span className="block h-full max-w-full rounded-full bg-primary" style={{ width: `${((value ?? 0) / 50) * 100}%` }} />
+              </span>
+              <span className="min-w-14 text-right font-bold tabular-nums">{value} <span className="font-medium text-muted-foreground">/ 50</span></span>
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
             </Link>
           ))}
@@ -124,7 +127,7 @@ function ThreatActivity({ data }: { data: OverviewData }) {
   const trend = data.trends?.threats;
   const critical = data.trends?.critical;
   return (
-    <section className="ds-panel flex flex-col p-5 sm:p-6">
+    <section className="ds-panel flex flex-col p-4 shadow-sm @min-[52rem]:px-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold tracking-tight">Threat activity</h2>
@@ -141,18 +144,18 @@ function ThreatActivity({ data }: { data: OverviewData }) {
           ))}
         </div>
       </header>
-      <div className="my-5 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground">
+      <div className="my-3.5 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground">
         {series.map(({ name, color }) => (
           <span className="flex items-center gap-2" key={name}><span className="size-2.5 rounded-[3px]" style={{ backgroundColor: color }} />{name}</span>
         ))}
       </div>
       {total > 0 ? (
-        <div className="h-52 min-h-0 w-full flex-1">
-          <ResponsiveContainer minHeight={208} width="100%" height="100%">
+        <div className="min-h-44 w-full flex-1">
+          <ResponsiveContainer width="100%" height="100%">
             <BarChart data={rows} margin={{ top: 6, right: 4, left: 0, bottom: 0 }} barCategoryGap="23%" title="Daily threat counts by severity">
               <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="var(--color-border)" />
               <XAxis dataKey="label" tickMargin={10} minTickGap={14} stroke="var(--color-muted-foreground)" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis width={36} stroke="var(--color-muted-foreground)" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
+              <YAxis width="auto" stroke="var(--color-muted-foreground)" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
               <Tooltip cursor={{ fill: "var(--color-background)" }} contentStyle={{ borderRadius: 10, borderColor: "var(--color-border)", fontSize: 13 }} itemStyle={{ color: "var(--color-foreground)" }} />
               {[...series].reverse().map(({ key, name, color }) => (
                 <Bar key={key} name={name} dataKey={key} fill={color} stackId="threats" maxBarSize={40} isAnimationActive={false} />
@@ -166,9 +169,9 @@ function ThreatActivity({ data }: { data: OverviewData }) {
         </p>
       )}
       {trend?.value && (
-        <p className="mt-4 text-xs text-muted-foreground">
-          Last 7 days compared with the previous week
-          <span className="ml-2 inline-block font-semibold text-foreground">{trend.value} total{critical?.value && ` · ${critical.value} critical`}</span>
+        <p className="mt-3 flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+          Last 7 days vs. previous week
+          <span className="font-semibold text-foreground tabular-nums">{trend.value} total{critical?.value && ` · ${critical.value} critical`}</span>
         </p>
       )}
     </section>
@@ -179,7 +182,7 @@ export function SecuritySummary({ data }: { data: OverviewData }) {
   return (
     <>
       <MetricCards data={data} />
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid gap-4 @min-[44rem]:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]">
         <RiskGauge data={data} />
         <ThreatActivity data={data} />
       </div>
@@ -204,7 +207,7 @@ export function ActivityDetails({ data }: { data: OverviewData }) {
     { name: "AI assistant", value: ai && (ai.configured ? ai.provider || ai.engine : "Local summary"), href: "/assistant" },
   ];
   return (
-    <div className="grid gap-5 xl:grid-cols-2">
+    <div className="grid gap-4 xl:grid-cols-2">
       <section className="ds-panel p-5 sm:p-6">
         <h2 className="text-lg font-bold">Threats by type</h2>
         <p className="mt-2 text-sm text-muted-foreground">{total ? `${total.toLocaleString()} recorded threats` : "No recorded threats"}</p>
