@@ -36,8 +36,14 @@ else:
 def init_db():
     # Explicitly import all models so SQLModel registers table schemas
     import app.models.core  # noqa: F401
-    from sqlalchemy import text
+    from sqlalchemy import inspect, text
     SQLModel.metadata.create_all(engine)
+    with engine.begin() as conn:
+        columns = {col["name"] for col in inspect(conn).get_columns("cspmfinding")}
+        if "evidence" not in columns:
+            conn.execute(text("ALTER TABLE cspmfinding ADD COLUMN evidence VARCHAR NOT NULL DEFAULT ''"))
+        if "recommendation" not in columns:
+            conn.execute(text("ALTER TABLE cspmfinding ADD COLUMN recommendation VARCHAR NOT NULL DEFAULT ''"))
     # Safely migrate existing tables with any new columns
     for stmt in (
         "ALTER TABLE threatevent ADD COLUMN destination VARCHAR",

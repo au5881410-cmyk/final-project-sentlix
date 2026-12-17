@@ -7,7 +7,7 @@ export interface OverviewData {
     critical: number;
     open_critical?: number;
     risk_score: number;
-    cloud_security_score: number;
+    cloud_security_score: number | null;
     active_alerts?: number;
     open_audit_findings?: number;
     pipeline_pass_rate?: number | null;
@@ -49,7 +49,8 @@ export interface OverviewData {
     simulated: boolean;
   }[];
   cspm?: {
-    score: number;
+    score: number | null;
+    scan_status: "complete" | "partial" | "unavailable" | null;
     total: number;
     open: number;
     resolved: number;
@@ -105,7 +106,7 @@ export interface OverviewData {
     type: string;
     source: string;
     destination?: string;
-    confidence?: number;
+    confidence?: number | null;
     severity: string;
     status: string;
     simulated: boolean;

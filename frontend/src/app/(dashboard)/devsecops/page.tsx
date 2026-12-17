@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { API_URL, apiFetch as fetch, getCachedData, setCachedData } from "@/lib/api";
-import MarkdownReport, { stripEmojis, normalizeMarkdownText } from "@/components/MarkdownReport";
+import MarkdownReport from "@/components/MarkdownReport";
 import { AuditObservations, type AuditFinding } from "@/components/AuditObservations";
 import { PipelineChecks, type ManualPipelineStatus, type PipelineRun } from "@/components/PipelineChecks";
 import { SiteLens } from "@/components/SiteLens";
@@ -13,14 +13,12 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  ChevronRight,
   Code2,
   Compass,
   Download,
   FileText,
   Globe,
   Key,
-  Layers,
   Lock,
   Pause,
   Play,
@@ -45,6 +43,9 @@ interface ToolItem {
 }
 
 interface AuditState {
+  run_id: string | null;
+  comparison: { run_id: string; new: number; repeated: number } | null;
+  other_count: number;
   status: "idle" | "queued" | "running" | "complete" | "stopped" | "failed";
   completed: number;
   total_stages: number;
@@ -128,22 +129,6 @@ function getTabIcon(title: string) {
   return <FileText className="w-3.5 h-3.5 shrink-0" />;
 }
 
-function parseReportSections(text: string) {
-  if (!text) return [];
-  const cleaned = normalizeMarkdownText(text);
-  const parts = cleaned.split(/(?=^##\s+)/m).filter((p) => p.trim().length > 0);
-  if (parts.length <= 1) {
-    return [{ title: "Target Overview", content: cleaned }];
-  }
-  return parts.map((part) => {
-    const match = part.match(/^##\s+(.+?)$/m);
-    const rawTitle = match ? match[1].replace(/[*_~`]/g, "").trim().slice(0, 42) : "Target Overview";
-    const cleanTitle = stripEmojis(rawTitle).replace(/^\d+\.\s*/, "").trim() || "Target Overview";
-    const content = part.replace(/^##\s+.+?$/m, "").trim();
-    return { title: cleanTitle, content };
-  });
-}
-
 export default function DevSecOpsPage() {
   const cachedAudit = getCachedData<AuditState>("/api/devsecops/audit/status");
   const cachedFindings = getCachedData<AuditFinding[]>("/api/devsecops/findings");
@@ -151,7 +136,18 @@ export default function DevSecOpsPage() {
   const cachedManual = getCachedData<ManualPipelineStatus>("/api/devsecops/runs/manual/status");
 
   const [audit, setAudit] = useState<AuditState | null>(cachedAudit);
-  const [findings, setFindings] = useState<AuditFinding[]>(cachedFindings ?? []);
+  const [currentRunOnly, setCurrentRunOnly] = useState(false);
+  const selectedRun = currentRunOnly ? audit?.run_id : null;
+  const findingsPath = selectedRun
+    ? `/api/devsecops/findings?run_id=${encodeURIComponent(selectedRun)}` : "/api/devsecops/findings";
+  const [results, setResults] = useState({ path: "/api/devsecops/findings", items: cachedFindings ?? [] });
+  const findings = results.path === findingsPath ? results.items : [];
+  const findingsRequest = useRef(0);
+  const activePath = useRef(findingsPath);
+  useEffect(() => {
+    activePath.current = findingsPath;
+    findingsRequest.current++;
+  }, [findingsPath]);
   const [findingsLoading, setFindingsLoading] = useState(cachedFindings === null);
   const [findingsError, setFindingsError] = useState(false);
   const [pipelineRuns, setPipelineRuns] = useState<PipelineRun[]>(cachedRuns ?? []);
@@ -171,25 +167,28 @@ export default function DevSecOpsPage() {
   const [connectionError, setConnectionError] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [workspaceTab, setWorkspaceTab] = useState<"assessment" | "sitelens" | "observations" | "pipeline">("assessment");
-  const [activeTab, setActiveTab] = useState<string>("Overview");
+  const [selectedStage, setSelectedStage] = useState<{ run: string | null; title: string } | null>(null);
   const [notice, setNotice] = useState<{ type: "error" | "info"; text: string } | null>(null);
 
   const loadFindings = useCallback(async () => {
+    if (activePath.current !== findingsPath) return;
+    const request = ++findingsRequest.current;
     try {
-      const response = await fetch(`${API_URL}/api/devsecops/findings`);
+      const response = await fetch(`${API_URL}${findingsPath}`);
       if (!response.ok) throw new Error("Audit observations unavailable");
-      const data = await response.json();
+      const data: { findings: AuditFinding[] } = await response.json();
+      if (request !== findingsRequest.current) return;
       if (!Array.isArray(data.findings)) throw new Error("Invalid observations response");
-      setFindings(data.findings);
-      setCachedData("/api/devsecops/findings", data.findings);
+      setResults({ path: findingsPath, items: data.findings });
+      if (!selectedRun) setCachedData(findingsPath, data.findings);
       setFindingsError(false);
     } catch (err) {
       console.error("Failed to fetch audit findings:", err);
-      setFindingsError(true);
+      if (request === findingsRequest.current) setFindingsError(true);
     } finally {
-      setFindingsLoading(false);
+      if (request === findingsRequest.current) setFindingsLoading(false);
     }
-  }, []);
+  }, [findingsPath, selectedRun]);
 
   const loadRuns = useCallback(async () => {
     try {
@@ -373,11 +372,12 @@ export default function DevSecOpsPage() {
     });
     if (!response.ok) throw new Error("Could not resolve finding");
     const result = await response.json();
-    setFindings((previous) =>
-      previous.map((item) =>
+    setResults((previous) => ({
+      ...previous,
+      items: previous.items.map((item) =>
         item.target === finding.target && item.title === finding.title ? { ...item, status: "Resolved" } : item
-      )
-    );
+      ),
+    }));
     void loadFindings();
     return result.resolved_observations;
   };
@@ -397,7 +397,9 @@ export default function DevSecOpsPage() {
 
   const downloadReport = () => {
     if (!audit?.report) return;
-    const blob = new Blob([audit.report], { type: "text/markdown" });
+    const content = audit.completed === audit.total_stages ? audit.report : Object.entries(audit.reports)
+      .map(([title, report]) => `# ${title}\n\n${report}`).join("\n\n---\n\n");
+    const blob = new Blob([content || audit.report], { type: "text/markdown" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -406,7 +408,10 @@ export default function DevSecOpsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const reportSections = audit?.report ? parseReportSections(audit.report) : [];
+  const reportSections = Object.keys(audit?.reports ?? {}).reverse();
+  const activeStage = selectedStage && selectedStage.run === audit?.run_id && reportSections.includes(selectedStage.title)
+    ? selectedStage.title : reportSections[0];
+  const findingsUnavailable = findingsLoading || findingsError || results.path !== findingsPath;
   const maxRiskCount = audit?.counts ? Math.max(...Object.values(audit.counts), 1) : 1;
   const isRunning = audit?.status === "running" || audit?.status === "queued";
   const openFindingsCount = findings.filter((f) => f.status === "Open").length;
@@ -442,7 +447,7 @@ export default function DevSecOpsPage() {
             >
               <span className={`h-1.5 w-1.5 rounded-full ${statusDotColor}`} />
               <span className="capitalize">{audit?.status || (connectionError ? "Unavailable" : "Connecting")}</span>
-              {audit?.status === "running" && (
+              {audit?.status === "running" && audit.completed < stageTotal && (
                 <span className="border-l border-border pl-2 font-mono text-[11px] text-muted-foreground">
                   Stage {audit.completed + 1}/{stageTotal}
                 </span>
@@ -450,7 +455,7 @@ export default function DevSecOpsPage() {
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Configure target scope, run multi-stage active reconnaissance, inspect verified observations, and export reports.
+            Review scanner evidence, compare observations across runs, and export reports.
           </p>
         </div>
 
@@ -596,13 +601,13 @@ export default function DevSecOpsPage() {
             </span>
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-xl font-semibold font-mono tabular-nums text-foreground">
-                {findingsLoading ? "—" : openFindingsCount}
+                {findingsUnavailable ? "—" : openFindingsCount}
               </span>
               <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
-                {findingsLoading ? "" : `${findings.length} total`}
+                {findingsUnavailable ? "" : `${findings.length} total`}
               </span>
             </div>
-            <span className="text-[11px] text-muted-foreground">Open evidence items across runs</span>
+            <span className="text-[11px] text-muted-foreground">{selectedRun ? "Open in this run" : "Open among the latest 100"}</span>
           </div>
         </button>
 
@@ -634,7 +639,7 @@ export default function DevSecOpsPage() {
           <HoverTileOverlay accent="rose" />
           <div className="relative z-10 flex flex-col justify-between gap-1.5 h-full w-full">
             <span className="text-xs font-medium text-muted-foreground group-hover:text-rose-700 transition-colors">
-              Report Severity Mentions
+              Observations by severity
             </span>
             <div className="flex items-baseline gap-2 font-mono text-sm font-semibold tabular-nums">
               <span className="text-critical-foreground">{audit?.counts?.Critical ?? 0}C</span>
@@ -645,7 +650,7 @@ export default function DevSecOpsPage() {
               <span className="text-slate-300">·</span>
               <span className="text-muted-foreground">{audit?.counts?.Low ?? 0}L</span>
             </div>
-            <span className="text-[11px] text-muted-foreground">Text mentions, not verified counts</span>
+            <span className="text-[11px] text-muted-foreground">{audit?.run_id ? "This run · all stages" : "No active report"}</span>
           </div>
         </button>
       </section>
@@ -654,7 +659,7 @@ export default function DevSecOpsPage() {
         {[
           { id: "assessment" as const, label: "Assessment & Report", count: null },
           { id: "sitelens" as const, label: "SiteLens", count: null },
-          { id: "observations" as const, label: "Audit Observations", count: findingsLoading ? null : findings.length },
+          { id: "observations" as const, label: "Audit Observations", count: findingsUnavailable ? null : findings.length },
           { id: "pipeline" as const, label: "Pipeline Security Checks", count: pipelineLoading ? null : pipelineRuns.length },
         ].map((tab) => {
           const active = workspaceTab === tab.id;
@@ -865,7 +870,7 @@ export default function DevSecOpsPage() {
               />
               <span className="text-xs leading-relaxed text-muted-foreground">
                 <span className="font-semibold text-foreground">I have authorization to test this target.</span> Active
-                probes generate live HTTP/network requests and safe intrusion-detection payloads.
+                checks send live requests and can affect the target.
               </span>
             </label>
 
@@ -944,7 +949,7 @@ export default function DevSecOpsPage() {
                 <dd className="font-mono font-semibold uppercase text-foreground">{audit?.scan_depth || scanDepth}</dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-2.5">
-                <dt className="text-muted-foreground">Critical / High mentions</dt>
+                <dt className="text-muted-foreground">Critical and high observations</dt>
                 <dd className="font-mono font-semibold tabular-nums text-foreground">
                   {audit ? (audit.counts?.Critical || 0) + (audit.counts?.High || 0) : "—"}
                 </dd>
@@ -963,7 +968,7 @@ export default function DevSecOpsPage() {
 
             <p className="flex items-start gap-2 rounded-md border border-border bg-background px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <span>Severity mentions count occurrences in report text, not verified vulnerability counts.</span>
+              <span>Counts include resolved observations from this run. Review the evidence before confirming a vulnerability.</span>
             </p>
           </div>
         </HoverCard>
@@ -1135,7 +1140,7 @@ export default function DevSecOpsPage() {
                                   : "border-border bg-background text-muted-foreground"
                               }`}
                             >
-                              {done ? "Complete" : active ? "Running" : "Queued"}
+                              {done ? "Stage ended" : active ? "In progress" : "Queued"}
                             </span>
                           </li>
                         );
@@ -1157,7 +1162,7 @@ export default function DevSecOpsPage() {
             <div>
               <h2 className="text-sm font-semibold text-foreground">Assessment Report & Findings Desk</h2>
               <p className="text-xs text-muted-foreground">
-                Structured output categorized by reconnaissance domain, CVSS severity mentions, and remediation steps
+                Recorded observations across all stages in this run. A completed stage may include skipped or failed checks.
               </p>
             </div>
             <button
@@ -1170,6 +1175,18 @@ export default function DevSecOpsPage() {
             </button>
           </div>
 
+          {audit.comparison && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-muted/40 px-5 py-3 text-xs">
+              <span className="font-semibold tabular-nums text-primary">{audit.comparison.new} new</span>
+              <span className="font-semibold tabular-nums">{audit.comparison.repeated} repeated</span>
+              <span className="text-muted-foreground">
+                Compared by target and title with the previous full run. Coverage may differ.
+              </span>
+            </div>
+          )}
+          {audit.other_count > 0 && (
+            <p className="px-5 py-2 text-xs text-muted-foreground">{audit.other_count} additional observations outside these four severities.</p>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border border-b border-border bg-background/40">
             {[
               { label: "Critical", count: audit.counts?.Critical || 0, text: "text-red-700", bar: "bg-red-600", accent: "rose" as const },
@@ -1199,15 +1216,13 @@ export default function DevSecOpsPage() {
           </div>
 
           <div className="border-b border-border px-5 flex items-center gap-1 overflow-x-auto flex-nowrap">
-            {reportSections.map((sec, idx) => {
-              const isSelected =
-                activeTab === sec.title ||
-                ((!activeTab || activeTab === "Overview" || activeTab === "Target Overview") && idx === 0);
+            {reportSections.map((title) => {
+              const isSelected = activeStage === title;
               return (
                 <button
-                  key={idx}
+                  key={title}
                   type="button"
-                  onClick={() => setActiveTab(sec.title)}
+                  onClick={() => setSelectedStage({ run: audit.run_id, title })}
                   aria-pressed={isSelected}
                   className={`inline-flex items-center gap-1.5 px-3 py-3 text-xs font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap ${
                     isSelected
@@ -1215,8 +1230,8 @@ export default function DevSecOpsPage() {
                       : "border-transparent text-muted-foreground hover:text-foreground hover:border-slate-300"
                   }`}
                 >
-                  <span className={isSelected ? "text-primary" : "text-muted-foreground"}>{getTabIcon(sec.title)}</span>
-                  <span>{sec.title}</span>
+                  <span className={isSelected ? "text-primary" : "text-muted-foreground"}>{getTabIcon(title)}</span>
+                  <span>{title}</span>
                 </button>
               );
             })}
@@ -1224,41 +1239,8 @@ export default function DevSecOpsPage() {
 
           <div className="p-5 space-y-5">
             <div className="rounded-md border border-border bg-card p-4 sm:p-5">
-              <MarkdownReport
-                content={
-                  reportSections.find((s) => s.title === activeTab)?.content ||
-                  reportSections[0]?.content ||
-                  audit.report
-                }
-              />
+              <MarkdownReport content={audit.reports[activeStage] || audit.report} />
             </div>
-
-            {audit.reports && Object.keys(audit.reports).length > 0 && (
-              <div className="pt-4 border-t border-border space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-foreground flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-muted-foreground" />
-                    Completed Stage Logs
-                  </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    {Object.keys(audit.reports).length} stages
-                  </span>
-                </div>
-                <div className="divide-y divide-border rounded-md border border-border overflow-hidden">
-                  {Object.entries(audit.reports).map(([stageName, stageContent], idx) => (
-                    <details key={idx} className="bg-card group/stage">
-                      <summary className="px-4 py-2.5 text-xs font-medium text-foreground cursor-pointer flex items-center justify-between hover:bg-background/70 transition-colors list-none [&::-webkit-details-marker]:hidden">
-                        <span>{stripEmojis(stageName)}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-muted-foreground group-open/stage:rotate-90 transition-transform" />
-                      </summary>
-                      <div className="px-4 pb-4 pt-2 border-t border-border bg-background/40 max-h-96 overflow-y-auto">
-                        <MarkdownReport content={stageContent} compact />
-                      </div>
-                    </details>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         </HoverCard>
       ) : (
@@ -1282,8 +1264,16 @@ export default function DevSecOpsPage() {
 
       {workspaceTab === "observations" && (
         <AuditObservations
+          key={findingsPath}
+          runId={audit?.run_id}
+          currentRunOnly={Boolean(selectedRun)}
+          onScopeChange={(current) => {
+            setFindingsLoading(true);
+            setFindingsError(false);
+            setCurrentRunOnly(current);
+          }}
           findings={findings}
-          loading={findingsLoading}
+          loading={findingsLoading || (results.path !== findingsPath && !findingsError)}
           loadError={findingsError}
           onRetry={loadFindings}
           onResolve={resolveFinding}

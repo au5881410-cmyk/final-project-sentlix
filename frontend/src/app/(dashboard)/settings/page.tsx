@@ -56,6 +56,7 @@ interface MLEngineInfo {
   name: string;
   version: string;
   accuracy: number;
+  dataset: string;
   classifier: string;
 }
 
@@ -63,7 +64,7 @@ interface SettingsData {
   integrations: Integration[];
   ai_config: AIConfig;
   policies: AlertPolicies;
-  ml_engine?: MLEngineInfo;
+  ml_engine?: MLEngineInfo | null;
   user: UserProfile;
 }
 

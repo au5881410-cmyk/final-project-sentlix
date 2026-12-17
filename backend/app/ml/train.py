@@ -10,46 +10,46 @@ MODEL_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(MODEL_DIR, "threat_model.pkl")
 ENCODER_PATH = os.path.join(MODEL_DIR, "label_encoder.pkl")
 
-def generate_synthetic_data(samples=10000):
-    np.random.seed(42)
+def generate_synthetic_data(samples=10000, seed=42):
+    rng = np.random.RandomState(seed)
 
     normal_samples = int(samples * 0.6)
     normal = pd.DataFrame({
-        'packet_size': np.random.normal(500, 200, normal_samples),
-        'duration': np.random.exponential(1.5, normal_samples),
-        'failed_logins': np.random.poisson(0.1, normal_samples),
-        'unique_ports_accessed': np.random.randint(1, 5, normal_samples),
-        'bytes_sent': np.random.normal(1500, 500, normal_samples),
+        'packet_size': rng.normal(500, 200, normal_samples),
+        'duration': rng.exponential(1.5, normal_samples),
+        'failed_logins': rng.poisson(0.1, normal_samples),
+        'unique_ports_accessed': rng.randint(1, 5, normal_samples),
+        'bytes_sent': rng.normal(1500, 500, normal_samples),
         'label': 'Normal'
     })
 
     port_scan_samples = int(samples * 0.15)
     port_scan = pd.DataFrame({
-        'packet_size': np.random.normal(60, 20, port_scan_samples),
-        'duration': np.random.exponential(0.5, port_scan_samples),
+        'packet_size': rng.normal(60, 20, port_scan_samples),
+        'duration': rng.exponential(0.5, port_scan_samples),
         'failed_logins': np.zeros(port_scan_samples),
-        'unique_ports_accessed': np.random.randint(50, 1000, port_scan_samples),
-        'bytes_sent': np.random.normal(200, 50, port_scan_samples),
+        'unique_ports_accessed': rng.randint(50, 1000, port_scan_samples),
+        'bytes_sent': rng.normal(200, 50, port_scan_samples),
         'label': 'Port Scan'
     })
 
     brute_force_samples = int(samples * 0.15)
     brute_force = pd.DataFrame({
-        'packet_size': np.random.normal(120, 30, brute_force_samples),
-        'duration': np.random.exponential(5.0, brute_force_samples),
-        'failed_logins': np.random.randint(5, 50, brute_force_samples),
-        'unique_ports_accessed': np.random.randint(1, 3, brute_force_samples),
-        'bytes_sent': np.random.normal(500, 100, brute_force_samples),
+        'packet_size': rng.normal(120, 30, brute_force_samples),
+        'duration': rng.exponential(5.0, brute_force_samples),
+        'failed_logins': rng.randint(5, 50, brute_force_samples),
+        'unique_ports_accessed': rng.randint(1, 3, brute_force_samples),
+        'bytes_sent': rng.normal(500, 100, brute_force_samples),
         'label': 'Brute Force'
     })
 
     dos_samples = int(samples * 0.1)
     dos = pd.DataFrame({
-        'packet_size': np.random.normal(1500, 100, dos_samples),
-        'duration': np.random.exponential(10.0, dos_samples),
+        'packet_size': rng.normal(1500, 100, dos_samples),
+        'duration': rng.exponential(10.0, dos_samples),
         'failed_logins': np.zeros(dos_samples),
-        'unique_ports_accessed': np.random.randint(1, 5, dos_samples),
-        'bytes_sent': np.random.normal(10000, 2000, dos_samples),
+        'unique_ports_accessed': rng.randint(1, 5, dos_samples),
+        'bytes_sent': rng.normal(10000, 2000, dos_samples),
         'label': 'DoS'
     })
 

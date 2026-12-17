@@ -85,7 +85,7 @@ def test_attack_detection_benchmark_suite():
     engine.dispose()
 
 
-def test_assistant_intent_routing_and_enriched_context(monkeypatch):
+def test_assistant_intent_routing_and_enriched_context(monkeypatch, assistant_http_fallback):
     from types import SimpleNamespace
     import httpx
     from app.assistant.service import _build_intent_directive, query_assistant

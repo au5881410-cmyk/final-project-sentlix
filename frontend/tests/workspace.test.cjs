@@ -72,3 +72,15 @@ test("system details show unavailable values without sample measurements and pre
   assert.match(measured, />27%</);
   assert.match(measured, />37 ms</);
 });
+
+test("cloud score distinguishes an empty complete scan from missing coverage", () => {
+  const complete = {
+    last_scan: "2026-12-16", total: 0, open: 0, resolved: 0, scan_status: "complete",
+  };
+  const stats = { ...data.stats, cloud_security_score: 100 };
+  assert.match(render(SecuritySummary, { stats, cspm: complete }), /100%/);
+  assert.match(render(SecuritySummary, { stats, cspm: { ...complete, scan_status: "partial" } }), /Last complete scan/);
+  const unscanned = render(SecuritySummary, { stats: { ...stats, cloud_security_score: null } });
+  assert.match(unscanned, /No complete scan/);
+  assert.doesNotMatch(unscanned, /null%/);
+});

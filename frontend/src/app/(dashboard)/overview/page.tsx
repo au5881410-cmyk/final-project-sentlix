@@ -242,10 +242,10 @@ export default function OverviewPage() {
       });
       if (!res.ok) throw new Error("Remediation failed");
 
-      showFeedback(`Policy enforced on ${resource}.`);
+      showFeedback(`Marked ${resource} resolved in SentinelX. AWS was unchanged.`);
       void fetchOverview();
     } catch {
-      showFeedback(`Unable to enforce policy on ${resource}.`);
+      showFeedback(`Unable to mark resolved for ${resource}.`);
     } finally {
       setRemediatingCspmId(null);
     }
@@ -255,8 +255,12 @@ export default function OverviewPage() {
     setScanningCspm(true);
     try {
       const res = await apiFetch(`${API_URL}/api/cspm/scan`, { method: "POST" });
-      if (!res.ok) throw new Error("Scan failed");
-      showFeedback("Cloud posture scan completed.");
+      const outcome: { message?: string; detail?: string } = await res.json();
+      if (!res.ok) {
+        showFeedback(outcome.detail || "Cloud scan could not start.");
+        return;
+      }
+      showFeedback(outcome.message || "Review the latest scan in Cloud Security.");
       await fetchOverview();
     } catch {
       showFeedback("Cloud posture scan could not complete.");
@@ -437,7 +441,7 @@ export default function OverviewPage() {
             <div className="flex items-center gap-2 min-w-0">
               <h2 className="text-base font-bold text-foreground truncate">Cloud findings</h2>
               <span className="text-xs font-mono font-medium px-1.5 py-0.5 rounded bg-muted text-foreground tabular-nums">
-                {data.cspm?.open ?? "—"} open
+                {data.cspm?.last_scan ? data.cspm.open : "—"} open
               </span>
             </div>
             <div className="flex items-center gap-3 shrink-0">
@@ -459,9 +463,14 @@ export default function OverviewPage() {
             </div>
           </div>
 
+          {data.cspm?.scan_status && data.cspm.scan_status !== "complete" && (
+            <Link href="/cspm" className="px-5 py-3 text-xs text-warning-foreground bg-warning/5 hover:underline">
+              Latest scan {data.cspm.scan_status}. {data.cspm.last_scan && "Showing the last complete scan. "}Review coverage
+            </Link>
+          )}
           <div className="flex-1 divide-y divide-border">
-            {!data.cspm?.top_open ? (
-              <p className="p-6 text-sm text-muted-foreground">Cloud findings unavailable.</p>
+            {!data.cspm?.last_scan ? (
+              <p className="p-6 text-sm text-muted-foreground">No complete AWS scan yet.</p>
             ) : data.cspm.top_open.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground flex flex-col items-center justify-center min-h-[180px]">
                 <ShieldCheck className="w-5 h-5 text-success-foreground mb-2" />
@@ -493,7 +502,7 @@ export default function OverviewPage() {
                     {remediatingCspmId === finding.id ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
                     ) : null}
-                    <span>Enforce</span>
+                    <span>Mark resolved</span>
                   </button>
                 </div>
               ))
@@ -682,7 +691,7 @@ export default function OverviewPage() {
                             </span>
                           )}
                         </div>
-                        {event.confidence !== undefined && (
+                        {typeof event.confidence === "number" && (
                           <div className="text-xs font-mono text-muted-foreground tabular-nums">
                             {Math.round(event.confidence * 100)}% confidence
                           </div>

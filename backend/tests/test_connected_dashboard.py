@@ -9,7 +9,7 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from app.database import get_session
 from app.main import app, get_reports, get_report, get_analytics, get_risk, get_overview, get_alerts, get_audit_findings, resolve_audit_finding, analyze_threat, NetworkEvent
-from app.models.core import CSPMFinding, ThreatEvent, AuditFinding, AuditReport
+from app.models.core import CSPMFinding, CSPMScan, ThreatEvent, AuditFinding, AuditReport
 from app.devsecops import service
 from app.assistant.service import query_assistant
 from app.devsecops.crew_tools.tools.cve_owasp_intelligence_analyzer import CveOwaspIntelligenceAnalyzerTool
@@ -52,6 +52,8 @@ def test_recorded_events_drive_analytics_risk_and_alerts(database, monkeypatch):
     with Session(database) as session:
         session.add(ThreatEvent(id="old", time=datetime.now(timezone.utc), type="Port Scan",
                                 source="192.0.2.1", severity="HIGH", status="Open"))
+        session.add(CSPMScan(status="complete", region="us-east-1", details_json="{}",
+                             last_complete_at=datetime.now(timezone.utc)))
         session.add(CSPMFinding(id="cloud", finding="Public bucket", severity="HIGH",
                                 resource="bucket", rule_id="S3", status="Open"))
         session.commit()
@@ -135,7 +137,7 @@ def test_injection_stage_persists_candidate_observations(database, monkeypatch):
         assert len(asyncio.run(get_alerts(session))["alerts"]) == 1
 
 
-def test_assistant_uses_saved_records_and_conversation(database, monkeypatch):
+def test_assistant_uses_saved_records_and_conversation(database, monkeypatch, assistant_http_fallback):
     import httpx
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     captured = {}

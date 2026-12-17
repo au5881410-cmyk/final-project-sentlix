@@ -31,22 +31,28 @@ interface ThreatModelTelemetry {
   status: string;
   algorithm: string;
   dataset: string;
+  source: "local_csv" | "synthetic";
   metrics: {
     accuracy: number;
     precision: number;
     recall: number;
     f1_score: number;
     latency_ms: number;
+    false_alarms: number;
+    benign_flows: number;
+    missed_attacks: number;
+    attack_flows: number;
   };
   features: {
     name: string;
     importance: number;
     description: string;
   }[];
+  sample_count: number;
+  classes: string[];
   confusion_matrix: {
     actual: string;
-    predicted_normal: number;
-    predicted_attack: number;
+    predicted: Record<string, number>;
   }[];
 }
 
@@ -69,6 +75,7 @@ export default function ThreatDetectionPage() {
   const [loading, setLoading] = useState(cachedThreats === null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [modelTelemetry, setModelTelemetry] = useState<ThreatModelTelemetry | null>(cachedModel);
+  const [modelError, setModelError] = useState("");
   const [showModelDetails, setShowModelDetails] = useState(true);
   const [copiedIp, setCopiedIp] = useState<string | null>(null);
   const [updatingThreatId, setUpdatingThreatId] = useState<string | null>(null);
@@ -131,12 +138,24 @@ export default function ThreatDetectionPage() {
 
         if (modelRes.ok && !isCancelled) {
           const modelJson: ThreatModelTelemetry | null = await modelRes.json();
-          if (modelJson?.metrics && Array.isArray(modelJson.features) && Array.isArray(modelJson.confusion_matrix)) {
+          if (modelJson?.metrics && Array.isArray(modelJson.classes) && Array.isArray(modelJson.features) && Array.isArray(modelJson.confusion_matrix)) {
             setCachedData("/api/threats/model", modelJson);
             setModelTelemetry(modelJson);
+            setModelError("");
+          } else {
+            setModelTelemetry(null);
+            setModelError("The model evaluation response was incomplete.");
           }
+        } else if (!isCancelled) {
+          const failure: { detail?: string } = await modelRes.json();
+          setModelTelemetry(null);
+          setModelError(typeof failure.detail === "string" ? failure.detail : "Model evaluation is unavailable.");
         }
       } catch (err) {
+        if (!isCancelled) {
+          setModelTelemetry(null);
+          setModelError("Could not refresh the model evaluation.");
+        }
         console.error("Initial data load error:", err);
       } finally {
         if (!isCancelled) {
@@ -263,19 +282,19 @@ export default function ThreatDetectionPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="ds-page-heading">
-                AI Threat Detection & Intrusion Prevention
+                Threat detection
               </h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200 whitespace-nowrap">
                 <Radio className="w-3 h-3 text-emerald-500" />
-                Live Sensor Feed
+                Event history
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-2.5 py-0.5 text-xs font-medium text-primary">
                 <Shield className="w-3 h-3 shrink-0" aria-hidden="true" />
-                Random Forest IDS + Suricata Rules
+                Random Forest IDS
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              Continuous network classification stream, adversary IP tracking, and prioritized DevSecOps audit findings.
+              Review the latest 50 events and compare model predictions with labeled data.
             </p>
           </div>
         </div>
@@ -392,7 +411,7 @@ export default function ThreatDetectionPage() {
               <span className="text-xs text-emerald-700 font-semibold">Ensemble</span>
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              Random Forest + Suricata detection
+              Events with recorded confidence
             </div>
           </div>
         </div>
@@ -401,7 +420,9 @@ export default function ThreatDetectionPage() {
           className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">RF-IDS Accuracy</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {modelTelemetry ? modelTelemetry.source === "local_csv" ? "Local sample accuracy" : "Synthetic accuracy" : "Model accuracy"}
+            </span>
             <div className="p-2 bg-purple-50 text-purple-600 rounded-lg">
               <Cpu className="w-4 h-4" />
             </div>
@@ -416,11 +437,13 @@ export default function ThreatDetectionPage() {
               </span>
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              {modelTelemetry ? `F1 ${modelTelemetry.metrics.f1_score}% · Holdout benchmark` : loading ? "Loading model details…" : "Model details unavailable"}
+              {modelTelemetry ? `Macro F1 ${modelTelemetry.metrics.f1_score}% · ${modelTelemetry.sample_count.toLocaleString()} flows` : loading ? "Loading model details…" : "Model details unavailable"}
             </div>
           </div>
         </div>
       </div>
+
+      {modelError && <p role="alert" className="ds-panel p-panel text-sm text-critical-foreground">{modelError}</p>}
 
       {modelTelemetry && (
         <section
@@ -451,13 +474,16 @@ export default function ThreatDetectionPage() {
                   Accuracy: <strong className="text-emerald-700">{modelTelemetry.metrics.accuracy}%</strong>
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
-                  Precision: <strong className="text-blue-700">{modelTelemetry.metrics.precision}%</strong>
+                  Macro precision <strong className="text-blue-700">{modelTelemetry.metrics.precision}%</strong>
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
-                  F1: <strong className="text-indigo-700">{modelTelemetry.metrics.f1_score}%</strong>
+                  Macro recall <strong className="text-primary">{modelTelemetry.metrics.recall}%</strong>
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
-                  Latency: <strong className="text-foreground">{modelTelemetry.metrics.latency_ms}ms</strong>
+                  Macro F1 <strong className="text-indigo-700">{modelTelemetry.metrics.f1_score}%</strong>
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
+                  Batch average <strong className="text-foreground">{modelTelemetry.metrics.latency_ms}ms</strong>
                 </span>
                 <button
                   type="button"
@@ -499,7 +525,7 @@ export default function ThreatDetectionPage() {
                       <div className="h-2 rounded-full bg-muted overflow-hidden">
                         <div
                           className="h-full rounded-full bg-primary transition-[width] duration-200"
-                          style={{ width: `${Math.min(100, feat.importance * 2.2)}%` }}
+                          style={{ width: `${Math.min(100, feat.importance)}%` }}
                         />
                       </div>
                       <p className="text-[11px] text-muted-foreground">{feat.description}</p>
@@ -510,34 +536,50 @@ export default function ThreatDetectionPage() {
 
               <div className="space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Holdout Evaluation Matrix (2,000 Flows)
+                  {modelTelemetry.source === "local_csv" ? "Local evaluation" : "Synthetic evaluation"} · {modelTelemetry.sample_count.toLocaleString()} flows
                 </h3>
+                <dl className="grid gap-2 text-xs sm:grid-cols-2">
+                  <div className="rounded-lg bg-muted p-3">
+                    <dt className="font-semibold">False alarms</dt>
+                    <dd className="mt-1 text-muted-foreground tabular-nums">
+                      {modelTelemetry.metrics.benign_flows
+                        ? `${modelTelemetry.metrics.false_alarms} of ${modelTelemetry.metrics.benign_flows} benign flows`
+                        : "No benign flows in this sample"}
+                    </dd>
+                  </div>
+                  <div className="rounded-lg bg-muted p-3">
+                    <dt className="font-semibold">Missed attacks</dt>
+                    <dd className="mt-1 text-muted-foreground tabular-nums">
+                      {modelTelemetry.metrics.attack_flows
+                        ? `${modelTelemetry.metrics.missed_attacks} of ${modelTelemetry.metrics.attack_flows} attack flows`
+                        : "No attack flows in this sample"}
+                    </dd>
+                  </div>
+                </dl>
                 <div className="overflow-x-auto border border-border rounded-xl bg-card">
                   <table className="w-full text-xs text-left">
                     <thead className="bg-background text-[11px] uppercase text-muted-foreground border-b border-border">
                       <tr>
-                        <th scope="col" className="px-3.5 py-2.5 font-semibold">Actual Class</th>
-                        <th scope="col" className="px-3.5 py-2.5 font-semibold">Predicted Benign</th>
-                        <th scope="col" className="px-3.5 py-2.5 font-semibold">Predicted Attack</th>
-                        <th scope="col" className="px-3.5 py-2.5 font-semibold text-right">Detection Rate</th>
+                        <th scope="col" className="px-3.5 py-2.5 font-semibold">Actual / predicted</th>
+                        {modelTelemetry.classes.map((label) => (
+                          <th key={label} scope="col" className="px-3.5 py-2.5 font-semibold text-right">{label}</th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {modelTelemetry.confusion_matrix.map((row) => {
-                        const total = row.predicted_normal + row.predicted_attack;
-                        const rate =
-                          row.actual === "Normal"
-                            ? ((row.predicted_normal / total) * 100).toFixed(1)
-                            : ((row.predicted_attack / total) * 100).toFixed(1);
-                        return (
-                          <tr key={row.actual} className="hover:bg-background/70">
-                            <td className="px-3.5 py-2.5 font-semibold text-foreground">{row.actual}</td>
-                            <td className="px-3.5 py-2.5 font-mono text-foreground">{row.predicted_normal}</td>
-                            <td className="px-3.5 py-2.5 font-mono text-rose-700 font-semibold">{row.predicted_attack}</td>
-                            <td className="px-3.5 py-2.5 text-right font-mono font-bold text-emerald-700">{rate}%</td>
-                          </tr>
-                        );
-                      })}
+                      {modelTelemetry.confusion_matrix.map((row) => (
+                        <tr key={row.actual} className="hover:bg-background/70">
+                          <th scope="row" className="px-3.5 py-2.5 font-semibold text-foreground">{row.actual}</th>
+                          {modelTelemetry.classes.map((label) => (
+                            <td key={label} className={`px-3.5 py-2.5 font-mono text-right tabular-nums ${
+                              label === row.actual ? "bg-success/5 text-success-foreground font-bold"
+                                : row.predicted[label] ? "text-critical-foreground font-bold" : "text-muted-foreground"
+                            }`}>
+                              {row.predicted[label]}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>
@@ -567,7 +609,7 @@ export default function ThreatDetectionPage() {
             <div className="flex items-center gap-2 shrink-0">
               <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Ensemble ML Active
+                {modelTelemetry ? "Model evaluated" : "Evaluation unavailable"}
               </span>
             </div>
           </div>
@@ -826,7 +868,7 @@ export default function ThreatDetectionPage() {
               Displaying {filteredThreats.length} of {threats.length} recorded threat incidents
             </span>
             <div className="flex items-center gap-3">
-              <span className="font-mono text-[11px]">Ensemble ML Active</span>
+              <span className="font-mono text-[11px]">{modelTelemetry ? "Model evaluated" : "Evaluation unavailable"}</span>
               <button
                 onClick={handleManualRefresh}
                 className="text-primary hover:underline font-semibold flex items-center gap-1"

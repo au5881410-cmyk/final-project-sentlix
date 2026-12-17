@@ -63,6 +63,9 @@ export function AuditObservations({
   onRetry,
   onResolve,
   onOpenSiteLens,
+  runId,
+  currentRunOnly,
+  onScopeChange,
   defaultOpen = false,
 }: {
   findings: AuditFinding[];
@@ -71,6 +74,9 @@ export function AuditObservations({
   onRetry: () => void | Promise<void>;
   onResolve: (finding: AuditFinding) => Promise<number>;
   onOpenSiteLens?: () => void;
+  runId?: string | null;
+  currentRunOnly?: boolean;
+  onScopeChange?: (current: boolean) => void;
   defaultOpen?: boolean;
 }) {
   const [search, setSearch] = useState("");
@@ -144,9 +150,19 @@ export function AuditObservations({
       <div className="space-y-panel border-t border-border p-panel">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
-            Showing up to 100 recent observations. SiteLens records broken links as informational evidence. Input-test
-            signals require manual validation.
+            {currentRunOnly ? "Showing observations from this run." : "Showing up to 100 recent observations."} Input-test signals require manual validation.
           </p>
+          {runId && onScopeChange && (
+            <label className="inline-flex min-h-10 items-center gap-2 text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={Boolean(currentRunOnly)}
+                onChange={(event) => onScopeChange(event.target.checked)}
+                className="size-4 accent-primary"
+              />
+              This run only
+            </label>
+          )}
           <button
             type="button"
             onClick={() => void refreshFindings()}

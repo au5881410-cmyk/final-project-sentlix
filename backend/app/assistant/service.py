@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlmodel import Session, select
 
-from app.models.core import Alert, AuditFinding, AuditReport, CSPMFinding, PipelineRun, ThreatEvent
+from app.models.core import Alert, AuditFinding, AuditReport, CSPMFinding, CSPMScan, PipelineRun, ThreatEvent
 
 logger = logging.getLogger(__name__)
 SYSTEM_PROMPT = """You are SentinelX AI Copilot — a Principal Security Operations Architect, Cloud Security (CSPM) Engineer, and Incident Commander.
@@ -90,13 +90,16 @@ def collect_context(session: Optional[Session]) -> Dict[str, Any]:
         key=lambda f: (0 if f.status == "Open" else 1, severity_rank.get((f.severity or "").upper(), 4)),
     )[:25]
     reports = session.exec(select(AuditReport).order_by(AuditReport.time.desc()).limit(2)).all()
-    cloud = session.exec(select(CSPMFinding).order_by(CSPMFinding.time.desc()).limit(20)).all()
+    scan = session.get(CSPMScan, 1)
+    cloud = session.exec(select(CSPMFinding).order_by(CSPMFinding.time.desc()).limit(20)).all() if (
+        scan and scan.last_complete_at
+    ) else []
     threats = session.exec(select(ThreatEvent).order_by(ThreatEvent.time.desc()).limit(25)).all()
     alerts = session.exec(select(Alert).order_by(Alert.time.desc()).limit(20)).all()
     pipelines = session.exec(select(PipelineRun).order_by(PipelineRun.time.desc()).limit(5)).all()
 
     audit_sev_counts = Counter((f.severity or "MEDIUM").upper() for f in all_findings)
-    attacker_counts = Counter(t.source for t in threats if t.source)
+    attacker_counts = Counter(t.source for t in threats if t.source and not t.simulated)
     mechanism_counts = Counter(t.type for t in threats if t.type)
 
     return {
@@ -106,6 +109,8 @@ def collect_context(session: Optional[Session]) -> Dict[str, Any]:
             "audit_findings_total": len(all_findings),
             "audit_findings_open": sum(1 for f in all_findings if (f.status or "").lower() == "open"),
             "audit_by_severity": dict(audit_sev_counts),
+            "cloud_scan_status": scan.status if scan else "never_run",
+            "cloud_inventory_time": scan.last_complete_at.isoformat() if scan and scan.last_complete_at else None,
             "cloud_findings_open": sum(1 for c in cloud if (c.status or "").lower() == "open"),
             "threats_recent": len(threats),
             "threats_simulated": sum(1 for t in threats if t.simulated),
@@ -195,7 +200,11 @@ def _local_response(context: Dict[str, Any], provider_failed: bool, prompt: str 
             sim_tag = " [Simulated]" if t.get("simulated") else ""
             lines.append(f"- `{t['id']}` **{t['type']}** ({t['severity']}){sim_tag} from `{t['source']}` -> `{t['destination']}` ({t['status']})")
 
-    lines.extend(["", f"Recent cloud findings: {len(cloud)}; threat events: {len(threats)}; alerts: {len(alerts)}.",
+    if not summary.get("cloud_inventory_time"):
+        lines.append("There is no complete AWS assessment yet.")
+    elif summary.get("cloud_scan_status") != "complete":
+        lines.append("The latest AWS scan was incomplete. Cloud records reflect the last complete scan.")
+    lines.extend(["", f"Recent records include {len(cloud)} cloud findings, {len(threats)} threat events and {len(alerts)} alerts.",
                   "These are limited recent records. Candidate observations require validation; no conclusion can be drawn about untested areas."])
     return "\n".join(lines)
 

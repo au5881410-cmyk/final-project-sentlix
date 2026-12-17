@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import shutil
+from collections import Counter
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -59,6 +60,34 @@ def _finding(
     }
 
 
+def _scan_count(value: object) -> int:
+    if type(value) is not int or value < 0:
+        raise ValueError("Invalid scanner count")
+    return value
+
+
+def _bandit_coverage(metrics: dict[str, Any], errors: list[dict[str, Any]]) -> dict[str, int]:
+    # Bandit adds files to metrics before parsing them. A syntax error can
+    # therefore put the same file (and its lines) in both metrics and errors.
+    skipped = {error["filename"] for error in errors}
+    files = {name: data for name, data in metrics.items() if name != "_totals"}
+    if any(not isinstance(name, str) or not name.strip() for name in files.keys() | skipped):
+        raise ValueError("Invalid Bandit file name")
+    if any(not isinstance(data, dict) for data in files.values()):
+        raise ValueError("Invalid Bandit file metrics")
+    scanned = files.keys() - skipped
+    totals = metrics["_totals"]
+    coverage = {"files_scanned": len(scanned), "files_skipped": len(skipped)}
+    if all("loc" in data for data in files.values()):
+        lines = {name: _scan_count(data["loc"]) for name, data in files.items()}
+        if "loc" in totals and _scan_count(totals["loc"]) != sum(lines.values()):
+            raise ValueError("Bandit line totals disagree")
+        coverage["loc_scanned"] = sum(lines[name] for name in scanned)
+    elif "loc" in totals and not skipped.intersection(files):
+        coverage["loc_scanned"] = _scan_count(totals["loc"])
+    return coverage
+
+
 def run_real_sast_scan() -> Dict[str, Any]:
     """Run Bandit on the backend application and retain location-only findings."""
     scan = {"engine": "Bandit", "scope": "Backend Python application source"}
@@ -80,9 +109,7 @@ def run_real_sast_scan() -> Dict[str, Any]:
         results = data.get("results")
         if not isinstance(metrics, dict) or not isinstance(errors, list) or not isinstance(results, list):
             raise ValueError("Incomplete Bandit report")
-        high_sev = metrics.get("SEVERITY.HIGH", 0)
-        med_sev = metrics.get("SEVERITY.MEDIUM", 0)
-        files_scanned = len(data["metrics"]) - 1
+        coverage = _bandit_coverage(data["metrics"], errors)
         findings = [
             _finding(
                 rule=item["test_id"], title=item["test_name"].replace("_", " "),
@@ -91,18 +118,40 @@ def run_real_sast_scan() -> Dict[str, Any]:
             )
             for item in results
         ]
-        reason = "Bandit could not scan every Python file." if errors else (
-            "Bandit did not scan any Python files." if not files_scanned else None
-        )
-        status = "FAILED" if high_sev > 0 else "INCOMPLETE" if reason else "WARNING" if med_sev > 0 else "PASSED"
+        counts = Counter(item["severity"] for item in findings)
+        if counts.keys() - {"HIGH", "MEDIUM", "LOW"}:
+            raise ValueError("Unknown Bandit severity")
+        if bool(findings) != (proc.returncode == 1) or any(
+            _scan_count(metrics.get(f"SEVERITY.{level}", counts[level])) != counts[level]
+            for level in ("HIGH", "MEDIUM", "LOW", "UNDEFINED")
+        ):
+            return {**scan, "status": "ERROR", "reason": "Bandit results disagree with its totals or exit code."}
+        suppressed = sum(_scan_count(metrics.get(key, 0)) for key in ("nosec", "skipped_tests"))
+        reason = None
+        if errors:
+            reason = "Bandit could not scan every Python file."
+        elif "Bandit internal error running:" in (getattr(proc, "stderr", "") or ""):
+            reason = "One or more Bandit checks stopped with an internal error."
+        elif "loc_scanned" not in coverage:
+            reason = "Bandit did not report how many lines it analyzed."
+        elif not coverage["files_scanned"] or coverage.get("loc_scanned") == 0:
+            reason = "Bandit did not analyze any Python code."
+        if counts["HIGH"]:
+            status = "FAILED"
+        elif reason:
+            status = "INCOMPLETE"
+        else:
+            status = "WARNING" if findings or suppressed else "PASSED"
+        if suppressed:
+            noun = "finding" if suppressed == 1 else "findings"
+            note = f"Bandit suppressed {suppressed} {noun} due to nosec comments."
+            reason = f"{reason} {note}" if reason else note
         return {
-            **scan, "status": status, "reason": reason, "findings": findings,
-            "high_issues": high_sev,
-            "medium_issues": med_sev,
-            "low_issues": metrics.get("SEVERITY.LOW", 0),
-            "loc_scanned": metrics.get("loc", 0),
-            "files_scanned": files_scanned,
-            "files_skipped": len(errors),
+            **scan, **coverage, "status": status, "reason": reason, "findings": findings,
+            "suppressed": suppressed,
+            "high_issues": counts["HIGH"],
+            "medium_issues": counts["MEDIUM"],
+            "low_issues": counts["LOW"],
         }
     except subprocess.TimeoutExpired:
         return {**scan, "status": "ERROR", "reason": "Bandit timed out."}
@@ -110,6 +159,13 @@ def run_real_sast_scan() -> Dict[str, Any]:
         return {**scan, "status": "ERROR", "reason": "Bandit could not start."}
     except (AttributeError, KeyError, TypeError, ValueError):
         return {**scan, "status": "ERROR", "reason": "Bandit returned an invalid or incomplete report."}
+
+
+def _package_version(value: object) -> str:
+    # Store version labels only. Paths and direct URLs can contain credentials.
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.!+_-]{0,127}", value):
+        raise ValueError("Invalid package version")
+    return value
 
 
 def run_dependency_scan() -> Dict[str, Any]:
@@ -130,29 +186,40 @@ def run_dependency_scan() -> Dict[str, Any]:
         dependencies = data.get("dependencies") if isinstance(data, dict) else None
         if proc.returncode not in (0, 1) or not isinstance(dependencies, list):
             raise ValueError("Invalid pip-audit report")
-        skipped = 0
-        vulnerabilities = []
+        skipped_packages = set()
+        packages = set()
+        advisories = {}
         for dependency in dependencies:
-            if not isinstance(dependency, dict) or not isinstance(dependency.get("name"), str):
+            if not isinstance(dependency, dict) or not _rule_id(dependency.get("name")):
                 raise ValueError("Invalid dependency entry")
-            if dependency.get("skip_reason"):
-                skipped += 1
+            package = re.sub(r"[-_.]+", "-", dependency["name"].lower())
+            if "skip_reason" in dependency:
+                skip_reason = dependency["skip_reason"]
+                if not isinstance(skip_reason, str) or not skip_reason.strip() or dependency.get("vulns"):
+                    raise ValueError("Invalid skipped dependency")
+                skipped_packages.add(package)
                 continue
-            if not isinstance(dependency.get("version"), str) or not isinstance(dependency.get("vulns"), list):
+            if not isinstance(dependency.get("vulns"), list):
                 raise ValueError("Incomplete dependency entry")
+            version = _package_version(dependency.get("version"))
+            packages.add((package, version))
             for advisory in dependency["vulns"]:
                 if not isinstance(advisory, dict) or not _rule_id(advisory.get("id")):
                     raise ValueError("Invalid advisory entry")
                 fixes = advisory.get("fix_versions", [])
-                if not isinstance(fixes, list) or any(not isinstance(version, str) for version in fixes):
+                if not isinstance(fixes, list):
                     raise ValueError("Invalid fixed versions")
-                vulnerabilities.append({
-                    "package": dependency["name"], "version": dependency["version"], "id": advisory["id"],
-                    "fix_versions": fixes,
+                entry = advisories.setdefault((package, version, advisory["id"]), {
+                    "package": package, "version": version, "id": advisory["id"], "fix_versions": [],
                 })
+                for fix in fixes:
+                    if _package_version(fix) not in entry["fix_versions"]:
+                        entry["fix_versions"].append(fix)
+        vulnerabilities = list(advisories.values())
         if bool(vulnerabilities) != (proc.returncode == 1):
             raise ValueError("pip-audit status and report disagree")
-        scanned = len(dependencies) - skipped
+        scanned = len(packages)
+        skipped = len(skipped_packages)
         reason = "Some installed packages could not be checked against PyPI." if skipped else (
             "pip-audit did not report any installed packages." if not scanned else None
         )
@@ -167,38 +234,71 @@ def run_dependency_scan() -> Dict[str, Any]:
         return {**scan, "status": "ERROR", "reason": "pip-audit failed to return a usable PyPI advisory report."}
 
 
-def _gitleaks_findings(report: Any) -> list[dict[str, Any]]:
+def _gitleaks_report(report: Any) -> dict[str, Any]:
     if report is None:  # Gitleaks can encode an empty findings slice as JSON null.
-        return []
+        report = []
     if not isinstance(report, list):
         raise ValueError("Invalid Gitleaks report")
-    return [
+    findings = [
         _finding(
             rule=item["RuleID"], title="Potential secret exposure", severity="HIGH",
             path=item["File"], line=item["StartLine"], scope=BACKEND_SOURCE,
         )
         for item in report
     ]
+    return {"findings": findings}
 
 
-def _trivy_findings(report: Any) -> list[dict[str, Any]]:
-    if not isinstance(report, dict) or not isinstance(report.get("SchemaVersion"), int):
+def _trivy_report(report: Any) -> dict[str, Any]:
+    if not isinstance(report, dict) or _scan_count(report.get("SchemaVersion")) != 2:
         raise ValueError("Invalid Trivy report")
     results = report.get("Results", [])
     if not isinstance(results, list):
         raise ValueError("Invalid Trivy results")
-    return [
-        _finding(
-            rule=item.get("AVDID") or item["ID"], title=item.get("Title"), severity=item["Severity"],
-            path=target["Target"], line=(item.get("CauseMetadata") or {}).get("StartLine"), scope=BACKEND_DIR,
-        )
-        for target in results for item in target.get("Misconfigurations", []) if item.get("Status") == "FAIL"
-    ]
+    findings = []
+    checked = set()
+    unchecked = set()
+    for target in results:
+        path = _scan_file(target["Target"], BACKEND_DIR)
+        items = target.get("Misconfigurations", [])
+        if not path or not isinstance(items, list):
+            raise ValueError("Invalid Trivy target")
+        successes = failures = 0
+        for item in items:
+            if item["Status"] == "PASS":
+                successes += 1
+            elif item["Status"] == "FAIL":
+                failures += 1
+                findings.append(_finding(
+                    rule=item.get("ID") or item["AVDID"], title=item.get("Title"), severity=item["Severity"],
+                    path=path, line=(item.get("CauseMetadata") or {}).get("StartLine"), scope=BACKEND_DIR,
+                ))
+            elif item["Status"] != "EXCEPTION":
+                raise ValueError("Unknown Trivy check status")
+        # With the default flags Trivy omits passed rules from the item list.
+        # Only the summary proves these checks actually ran.
+        if "MisconfSummary" in target:
+            summary = target["MisconfSummary"]
+            passed = _scan_count(summary["Successes"])
+            if passed < successes or _scan_count(summary["Failures"]) != failures:
+                raise ValueError("Trivy summary and results disagree")
+            successes = passed
+        if successes or failures:
+            checked.add(path)
+        else:
+            unchecked.add(path)
+    skipped = unchecked - checked
+    reason = None
+    if not checked:
+        reason = "Trivy reported no completed configuration checks."
+    elif skipped:
+        reason = "Trivy did not report completed checks for every configuration file."
+    return {"findings": findings, "files_scanned": len(checked), "files_skipped": len(skipped), "reason": reason}
 
 
 def run_optional_scan(
     executable: str, args: list[str], scope: str,
-    parse_findings: Callable[[Any], list[dict[str, Any]]] | None = None,
+    parse_report: Callable[[Any], dict[str, Any]] | None = None,
 ) -> Dict[str, Any]:
     binary = _scanner_executable(executable)
     scan = {"engine": executable, "scope": scope}
@@ -209,12 +309,14 @@ def run_optional_scan(
         if proc.returncode not in (0, 10):
             return {**scan, "status": "ERROR", "reason": "Scanner failed"}
         status = "FAILED" if proc.returncode == 10 else "PASSED"
-        if parse_findings is None:
+        if parse_report is None:
             return {**scan, "status": status}
-        findings = parse_findings(json.loads(proc.stdout))
-        if bool(findings) != (proc.returncode == 10):
+        details = parse_report(json.loads(proc.stdout))
+        if bool(details["findings"]) != (proc.returncode == 10):
             raise ValueError("Scanner status and report disagree")
-        return {**scan, "status": status, "findings": findings}
+        if status == "PASSED" and details.get("reason"):
+            status = "INCOMPLETE"
+        return {**scan, **details, "status": status}
     except subprocess.TimeoutExpired:
         return {**scan, "status": "ERROR", "reason": "Scanner timed out"}
     except (AttributeError, KeyError, OSError, TypeError, ValueError):
@@ -236,7 +338,7 @@ def trigger_pipeline_scan(
                 "dir", str(BACKEND_SOURCE), "--redact=100", "--exit-code", "10",
                 "--report-format", "json", "--report-path", "-",
             ],
-            "Backend source directory", _gitleaks_findings,
+            "Backend source directory", _gitleaks_report,
         )),
         ("dependencies", run_dependency_scan),
         ("container", lambda: run_optional_scan(
@@ -244,7 +346,7 @@ def trigger_pipeline_scan(
                 "config", "--format", "json", "--severity", "HIGH,CRITICAL", "--exit-code", "10",
                 "--skip-dirs", str(BACKEND_DIR / "venv"), str(BACKEND_DIR),
             ],
-            "Backend container configuration (high and critical checks)", _trivy_findings,
+            "Backend container configuration (high and critical checks)", _trivy_report,
         )),
     )
     details = {}
@@ -306,13 +408,13 @@ from urllib.parse import urlparse
 
 PIPELINE = [
     ("Network reconnaissance", "DNS, IP, ASN, SPF/DMARC, Shodan services", "target_reconnaissance_agent"),
-    ("Web application inspection", "Headers, cookies, TLS, scraping", "web_application_security_inspector"),
+    ("Web application inspection", "Headers, cookies and TLS", "web_application_security_inspector"),
     ("Endpoint discovery", "Sensitive paths, metadata, technology fingerprinting", "deep_endpoint_discovery_and_metadata_analyst"),
     ("DoS resilience testing", "Rate limits, methods, payloads, CDN/WAF", "dos_resilience_and_http_attack_tester"),
     ("Injection testing", "SQL injection, XSS, open redirects", "sql_injection_and_input_vulnerability_tester"),
     ("Authentication testing", "Login, sessions, enumeration, lockout", "authentication_and_session_security_tester"),
-    ("CVE and OWASP analysis", "CVE research, CVSS, attack chains", "vulnerability_analyst"),
-    ("Executive report", "Risk dashboard and remediation roadmap", "security_audit_report_generator"),
+    ("CVE and OWASP analysis", "Review candidate technology fingerprints", "vulnerability_analyst"),
+    ("Executive report", "Recorded observations and stage evidence", "security_audit_report_generator"),
 ]
 
 TOOL_CATALOG = [
@@ -321,14 +423,12 @@ TOOL_CATALOG = [
     {"stage": 1, "title": "HTTP Headers", "detail": "Security header presence and severity"},
     {"stage": 1, "title": "Cookie Analyzer", "detail": "Secure, HttpOnly, SameSite and JWT checks"},
     {"stage": 1, "title": "SSL / TLS Inspector", "detail": "Certificate health and expiry"},
-    {"stage": 1, "title": "Website Scraper", "detail": "Technology, forms, links and disclosures"},
     {"stage": 2, "title": "Endpoint Discovery", "detail": "Sensitive paths and exposed files"},
     {"stage": 2, "title": "Metadata Extractor", "detail": "Technology fingerprints and secret patterns"},
     {"stage": 3, "title": "Rate Limit Tester", "detail": "HTTP attack and resilience behavior"},
     {"stage": 4, "title": "SQL Injection Tester", "detail": "SQLi, XSS and open redirect probes"},
     {"stage": 5, "title": "Authentication Tester", "detail": "Login, sessions and enumeration"},
-    {"stage": 6, "title": "Exa CVE Research", "detail": "Technology vulnerability intelligence"},
-    {"stage": 6, "title": "URL Reader", "detail": "Source context for analysis"},
+    {"stage": 6, "title": "Technology review", "detail": "Potential matches from prior evidence require validation"},
 ]
 
 def target_is_valid(target: str) -> bool:
@@ -336,11 +436,70 @@ def target_is_valid(target: str) -> bool:
     parsed = urlparse(candidate if "://" in candidate else f"https://{candidate}")
     return bool(parsed.netloc and " " not in candidate)
 
-def severity_counts(report: str) -> dict[str, int]:
-    return {
-        severity: len(re.findall(rf"\b{severity}\b", report, flags=re.IGNORECASE))
-        for severity in ("Critical", "High", "Medium", "Low")
-    }
+def audit_insights(run_id: str | None, target: str) -> dict[str, Any]:
+    """Count persisted observations across all stages, independent of report wording."""
+    counts = dict.fromkeys(("Critical", "High", "Medium", "Low"), 0)
+    summary = {"counts": counts, "other_count": 0, "comparison": None}
+    if not run_id:
+        return summary
+    with Session(engine) as session:
+        current = session.exec(
+            select(AuditFinding.target, AuditFinding.title, AuditFinding.severity)
+            .where(AuditFinding.run_id == run_id)
+        ).all()
+        for _, _, severity in current:
+            label = severity.strip().title()
+            if label in counts:
+                counts[label] += 1
+            else:
+                summary["other_count"] += 1
+
+        previous = session.exec(
+            select(AuditReport.id).where(
+                AuditReport.target == target, AuditReport.id != run_id,
+                AuditReport.completed_stages == len(PIPELINE),
+            ).order_by(AuditReport.time.desc(), AuditReport.id.desc()).limit(1)
+        ).first()
+        if previous is not None:
+            earlier = set(session.exec(
+                select(AuditFinding.target, AuditFinding.title).where(AuditFinding.run_id == previous)
+            ).all())
+            observed = {(url, title) for url, title, _ in current}
+            summary["comparison"] = {
+                "run_id": previous, "new": len(observed - earlier), "repeated": len(observed & earlier),
+            }
+    return summary
+
+
+def _audit_summary(run_id: str, target: str, depth: str, prior_reports: list[str]) -> str:
+    summary = audit_insights(run_id, target)
+    lines = [
+        "# Security Audit Evidence Summary",
+        "",
+        f"**Target** `{target}` · **Depth** `{depth.upper()}`",
+        "",
+        "## Recorded observations",
+        "",
+        "Counts include resolved observations from this run. Review the evidence before confirming a vulnerability. "
+        "A stage can finish with skipped checks or errors. Zero observations cannot establish that a target is secure.",
+        "",
+        "| Severity | Observations |",
+        "|---|---|",
+        *(f"| {label} | {count} |" for label, count in summary["counts"].items()),
+    ]
+    if summary["other_count"]:
+        lines.append(f"| Other | {summary['other_count']} |")
+    comparison = summary["comparison"]
+    if comparison:
+        lines.extend([
+            "", "## Comparison with the previous full run", "",
+            f"{comparison['new']} new and {comparison['repeated']} repeated observations compared with "
+            f"`{comparison['run_id']}`. Matches use the exact target and title. Coverage may differ.",
+        ])
+    for (title, _, _), report in zip(PIPELINE, prior_reports):
+        lines.extend(["", f"## {title}", "", report])
+    return "\n".join(lines)
+
 
 def clean_report_markdown(report: str) -> str:
     cleaned = report.strip()
@@ -711,48 +870,7 @@ def _execute_native_stage(target: str, stage_index: int, prior_reports: list[str
 
 
         elif stage_index == 7:
-            db_findings: list[AuditFinding] = []
-            if run_id:
-                try:
-                    with Session(engine) as session:
-                        db_findings = list(session.exec(select(AuditFinding).where(AuditFinding.run_id == run_id)).all())
-                except Exception:
-                    db_findings = []
-
-            sev_tally = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
-            for item in db_findings:
-                sev_key = item.severity.upper()
-                if sev_key in sev_tally:
-                    sev_tally[sev_key] += 1
-
-            penalty = sev_tally["CRITICAL"] * 25 + sev_tally["HIGH"] * 12 + sev_tally["MEDIUM"] * 5 + sev_tally["LOW"] * 2
-            computed_score = max(10, 100 - penalty)
-            grade = (
-                "A" if computed_score >= 90 else
-                "B" if computed_score >= 80 else
-                "C" if computed_score >= 65 else
-                "D" if computed_score >= 50 else "F"
-            )
-
-            sections = [
-                "# Security Audit Evidence Summary",
-                f"**Target:** `{target}` | **Scan Depth:** `{depth.upper()}` | **Posture Grade:** `{grade}` (`{computed_score}/100`)",
-                "",
-                "Review the stage evidence below. Scanner output can contain errors and requires manual validation; it does not establish compliance or confirm exploitation.",
-                "",
-                "## Verified Observation Tally",
-                "",
-                "| Severity | Verified Database Observations | Scoring Weight |",
-                "|---|---|---|",
-                f"| Critical | `{sev_tally['CRITICAL']}` | 25 pts / finding |",
-                f"| High | `{sev_tally['HIGH']}` | 12 pts / finding |",
-                f"| Medium | `{sev_tally['MEDIUM']}` | 5 pts / finding |",
-                f"| Low | `{sev_tally['LOW']}` | 2 pts / finding |",
-            ]
-            for index, report in enumerate(prior_reports):
-                sections.append(f"## {PIPELINE[index][0]}\n\n{report}")
-            return "\n\n".join(sections)
-
+            return _audit_summary(run_id, target, depth, prior_reports)
 
     except Exception as general_err:
         raise RuntimeError(f"Stage {stage_index} failed: {general_err}") from general_err
@@ -767,7 +885,8 @@ def _save_audit_report(state: dict) -> None:
         reports = dict(state["reports"])
     if not reports:
         return
-    content = "\n\n---\n\n".join(
+    # The executive summary already contains all earlier stages.
+    content = reports.get(PIPELINE[-1][0]) or "\n\n---\n\n".join(
         f"# {title}\n\n{report}" for title, report in reports.items()
     )
     with Session(engine) as session:
@@ -953,10 +1072,8 @@ def stop_audit() -> Dict[str, Any]:
 
 def get_audit_status() -> Dict[str, Any]:
     with audit_run_state["lock"]:
-        report_text = audit_run_state["report"]
-        counts = severity_counts(report_text) if report_text else {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
-        
-        return {
+        snapshot = {
+            "run_id": audit_run_state.get("run_id"),
             "status": audit_run_state["status"],
             "completed": audit_run_state["completed"],
             "total_stages": len(PIPELINE),
@@ -967,9 +1084,8 @@ def get_audit_status() -> Dict[str, Any]:
             "target": audit_run_state["target"],
             "provider": audit_run_state["provider"],
             "events": list(audit_run_state["events"]),
-            "report": report_text,
+            "report": audit_run_state["report"],
             "reports": dict(audit_run_state["reports"]),
-            "counts": counts,
             "error": audit_run_state["error"],
             "started": audit_run_state["started"],
             "pipeline": [
@@ -978,4 +1094,5 @@ def get_audit_status() -> Dict[str, Any]:
             ],
             "tools": TOOL_CATALOG,
         }
-
+    snapshot.update(audit_insights(snapshot["run_id"], snapshot["target"]))
+    return snapshot

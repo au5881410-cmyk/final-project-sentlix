@@ -68,3 +68,12 @@ test("recorded broken links display and filter as informational evidence", () =>
   assert.match(html, /returned HTTP 404/);
   assert.deepEqual(filterAuditFindings([finding], "", "All", "INFO"), [finding]);
 });
+
+test("per-run observations describe their scope and retain cross-run resolution rules", () => {
+  const scoped = render({ runId: "run-one", currentRunOnly: true, onScopeChange() {}, findings: [findings[0]] });
+  assert.match(scoped, /This run only/);
+  assert.match(scoped, /Showing observations from this run/);
+  assert.doesNotMatch(scoped, /up to 100/);
+  assert.match(scoped, /same title and target across all runs/);
+  assert.match(render(), /up to 100 recent observations/);
+});

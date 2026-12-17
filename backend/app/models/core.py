@@ -23,7 +23,19 @@ class CSPMFinding(SQLModel, table=True):
     severity: str
     resource: str
     rule_id: str
+    evidence: str = ""
+    recommendation: str = ""
     status: str = Field(default="Open")
+
+class CSPMScan(SQLModel, table=True):
+    """Latest AWS attempt and provenance of the current complete inventory."""
+    id: int = Field(default=1, primary_key=True)
+    time: datetime = Field(default_factory=utc_now)
+    status: str
+    region: str
+    details_json: str
+    last_complete_at: Optional[datetime] = None
+    last_complete_region: Optional[str] = None
 
 class PipelineRun(SQLModel, table=True):
     id: str = Field(primary_key=True)

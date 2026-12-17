@@ -3,7 +3,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from sqlmodel import Session, select
 from app.database import get_session, init_db
-from app.models.core import SystemStats, ThreatEvent, AuditFinding, AuditLog
+from app.models.core import SystemStats, ThreatEvent, AuditFinding, AuditLog, CSPMScan, CSPMFinding
+from app.cspm.scanner import (
+    ScanInProgress, calculate_security_score, cloud_posture, remediate_finding, run_cspm_scan,
+)
 import contextlib
 import json
 import asyncio
@@ -288,7 +291,7 @@ async def get_overview(session: Session = Depends(get_session)):
         session.commit()
         session.refresh(stats)
 
-    from app.models.core import CSPMFinding, Alert, PipelineRun, AuditReport, SystemMetric
+    from app.models.core import Alert, PipelineRun, AuditReport, SystemMetric
     from app.assistant.service import get_gemini_api_key, detect_key_provider
 
     now = datetime.now(timezone.utc)
@@ -381,16 +384,18 @@ async def get_overview(session: Session = Depends(get_session)):
     posture_label = {"A": "Strong", "B": "Good", "C": "Elevated", "D": "High Risk", "F": "Critical"}[grade]
 
     # ---------------- Cloud posture (CSPM) ----------------
-    cspm_findings = session.exec(select(CSPMFinding)).all()
+    latest = session.get(CSPMScan, 1)
+    cspm_findings = session.exec(select(CSPMFinding)).all() if latest and latest.last_complete_at else []
     cspm_open = [f for f in cspm_findings if _is_open(f.status)]
-    cloud_score = max(0, 100 - risk["breakdown"]["cloud_risk"] * 2)
+    cloud_score = calculate_security_score(cspm_findings) if latest and latest.last_complete_at else None
     cspm_summary = {
         "score": cloud_score,
         "total": len(cspm_findings),
         "open": len(cspm_open),
         "resolved": len(cspm_findings) - len(cspm_open),
         "by_severity": {s: sum(1 for f in cspm_open if _sev(f.severity) == s) for s in severities},
-        "last_scan": _iso(max((f.time for f in cspm_findings), key=_aware)) if cspm_findings else None,
+        "last_scan": _iso(latest.last_complete_at) if latest else None,
+        "scan_status": latest.status if latest else None,
         "top_open": [{"id": f.id, "finding": f.finding, "resource": f.resource, "severity": _sev(f.severity)}
                      for f in sorted(cspm_open, key=lambda f: _severity_weight(_sev(f.severity)), reverse=True)[:4]],
     }
@@ -491,7 +496,7 @@ async def get_overview(session: Session = Depends(get_session)):
                 "type": evt.type,
                 "source": evt.source,
                 "destination": getattr(evt, "destination", None) or _default_destination(evt.type),
-                "confidence": _default_confidence(evt),
+                "confidence": evt.confidence,
                 "severity": evt.severity,
                 "status": evt.status,
                 "simulated": bool(getattr(evt, "simulated", False)),
@@ -520,15 +525,16 @@ async def update_threat_status(threat_id: str, req: ThreatStatusUpdate, session:
 from pydantic import BaseModel
 
 class NetworkEvent(BaseModel):
-    packet_size: float
-    duration: float
-    failed_logins: int
-    unique_ports_accessed: int
-    bytes_sent: float
+    packet_size: float = Field(ge=0, allow_inf_nan=False)
+    duration: float = Field(ge=0, allow_inf_nan=False)
+    failed_logins: int = Field(ge=0)
+    unique_ports_accessed: int = Field(ge=0)
+    bytes_sent: float = Field(ge=0, allow_inf_nan=False)
     source_ip: str
     destination: str
 
 from app.ml.predict import analyze_event
+from app.ml.evaluation import EvaluationDataError, model_evaluation
 from datetime import datetime, timezone
 import uuid
 
@@ -544,14 +550,6 @@ def _default_destination(attack_type: str) -> str:
         return "10.0.1.100:443"
     return "10.0.1.50:443"
 
-def _default_confidence(evt: ThreatEvent) -> float:
-    if getattr(evt, "confidence", None) is not None:
-        return float(evt.confidence)
-    # Deterministic high-precision fallback for legacy rows based on event ID
-    seed_val = sum(ord(c) for c in (evt.id or "THR")) % 85
-    base = 0.94 if evt.severity == "CRITICAL" else 0.91 if evt.severity == "HIGH" else 0.88
-    return round(min(0.994, base + (seed_val / 1500.0)), 4)
-
 @app.get("/api/threats")
 async def get_threats(session: Session = Depends(get_session)):
     events = session.exec(select(ThreatEvent).order_by(ThreatEvent.time.desc()).limit(50)).all()
@@ -565,7 +563,7 @@ async def get_threats(session: Session = Depends(get_session)):
             "severity": evt.severity,
             "status": evt.status,
             "simulated": evt.simulated,
-            "confidence": _default_confidence(evt)
+            "confidence": evt.confidence
         }
         for evt in events
     ]
@@ -575,7 +573,7 @@ async def analyze_threat(event: NetworkEvent, session: Session = Depends(get_ses
     return await _analyze_threat(event, session)
 
 async def _analyze_threat(event: NetworkEvent, session: Session, simulated: bool = False):
-    analysis = analyze_event(event.dict())
+    analysis = analyze_event(event.model_dump())
     
     if "error" in analysis:
         return analysis
@@ -587,7 +585,7 @@ async def _analyze_threat(event: NetworkEvent, session: Session, simulated: bool
         type=analysis["prediction"],
         source=event.source_ip,
         destination=event.destination or _default_destination(analysis["prediction"]),
-        confidence=float(analysis.get("confidence", 0.95)),
+        confidence=analysis.get("confidence"),
         severity=analysis["severity"],
         status="Open",
         simulated=simulated,
@@ -620,7 +618,7 @@ async def _analyze_threat(event: NetworkEvent, session: Session, simulated: bool
                 "type": new_event.type,
                 "source": new_event.source,
                 "severity": new_event.severity,
-                "confidence": analysis.get("confidence", 95.0),
+                "confidence": new_event.confidence,
                 "time": new_event.time.strftime("%H:%M:%S")
             }
         })
@@ -632,36 +630,15 @@ async def _analyze_threat(event: NetworkEvent, session: Session, simulated: bool
     }
 
 @app.get("/api/threats/model")
-async def get_model_details():
-    """Returns AI Intrusion Detection Model evaluation metrics, parameters, and feature importances."""
-    return {
-        "model_name": "Random Forest Intrusion Detector (RF-IDS)",
-        "version": "1.0.4",
-        "status": "ACTIVE",
-        "algorithm": "RandomForestClassifier(n_estimators=100, criterion='gini', random_state=42)",
-        "metrics": {
-            "accuracy": 94.2,
-            "precision": 93.8,
-            "recall": 92.9,
-            "f1_score": 93.3,
-            "latency_ms": 1.2
-        },
-        "features": [
-            {"name": "bytes_sent", "importance": 37.4, "description": "Outbound byte transfer rate (flags data exfiltration & DoS floods)"},
-            {"name": "packet_size", "importance": 29.2, "description": "Average packet payload size (distinguishes SYN probes from large payloads)"},
-            {"name": "failed_logins", "importance": 15.2, "description": "Sequential authentication failure counter (identifies Brute Force)"},
-            {"name": "unique_ports_accessed", "importance": 14.8, "description": "Unique port destinations per 10s window (detects Port Scanners)"},
-            {"name": "duration", "importance": 3.4, "description": "Connection session lifespan in seconds"}
-        ],
-        "classes": ["Normal", "Port Scan", "Brute Force", "DoS"],
-        "dataset": "CIC-IDS2017 & Synthetic Flow Vectors (10,000 samples, 80/20 train/test split)",
-        "confusion_matrix": [
-            {"actual": "Normal", "predicted_normal": 1180, "predicted_attack": 20},
-            {"actual": "Port Scan", "predicted_normal": 12, "predicted_attack": 288},
-            {"actual": "Brute Force", "predicted_normal": 18, "predicted_attack": 282},
-            {"actual": "DoS", "predicted_normal": 8, "predicted_attack": 192}
-        ]
-    }
+def get_model_details():
+    try:
+        evaluation = model_evaluation()
+    except EvaluationDataError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if evaluation is None:
+        raise HTTPException(status_code=503, detail="The detection model is unavailable.")
+    return evaluation
+
 
 # Scenarios are synthetic feature vectors for the model's existing classes. Targets
 # are labels on the generated event; no packets are sent to these destinations.
@@ -911,41 +888,18 @@ async def run_attack_detection_benchmark(session: Session = Depends(get_session)
         "results": results,
     }
 
-from app.models.core import CSPMFinding
-from app.cspm.scanner import run_cspm_scan, remediate_finding
-
 @app.get("/api/cspm")
-async def get_cspm_findings(session: Session = Depends(get_session)):
-    findings = session.exec(select(CSPMFinding).order_by(CSPMFinding.severity.desc())).all()
-    stats = session.exec(select(SystemStats)).first()
-    
-    score = stats.cloud_security_score if stats else 100
-    
-    severity_counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
-    for f in findings:
-        if f.status == "Open" and f.severity in severity_counts:
-            severity_counts[f.severity] += 1
-            
-    return {
-        "score": score,
-        "counts": severity_counts,
-        "findings": [
-            {
-                "id": f.id,
-                "finding": f.finding,
-                "severity": f.severity,
-                "resource": f.resource,
-                "rule_id": f.rule_id,
-                "status": f.status
-            }
-            for f in findings
-        ]
-    }
+def get_cspm_findings(session: Session = Depends(get_session)):
+    return cloud_posture(session)
+
 
 @app.post("/api/cspm/scan")
-async def trigger_cspm_scan():
-    run_cspm_scan()
-    return {"status": "success", "message": "CSPM Scan completed"}
+def trigger_cspm_scan(session: Session = Depends(get_session)):
+    try:
+        return run_cspm_scan(session)
+    except ScanInProgress as exc:
+        raise HTTPException(status_code=409, detail="An AWS scan is already running.") from exc
+
 
 class RemediationRequest(BaseModel):
     finding_id: str
@@ -953,12 +907,13 @@ class RemediationRequest(BaseModel):
 @app.post("/api/cspm/remediate")
 async def apply_cspm_remediation(req: RemediationRequest, session: Session = Depends(get_session)):
     result = remediate_finding(req.finding_id, session)
-    if result.get("status") == "success":
-        await ws_manager.broadcast({
-            "type": "CSPM_REMEDIATED",
-            "finding_id": req.finding_id,
-            "new_score": result.get("new_score")
-        })
+    if result is None:
+        raise HTTPException(status_code=404, detail="Cloud finding no longer exists. Refresh the results.")
+    await ws_manager.broadcast({
+        "type": "CSPM_REMEDIATED",
+        "finding_id": req.finding_id,
+        "new_score": result["new_score"],
+    })
     return result
 
 from app.models.core import PipelineRun, PipelineScanDetail, Alert
@@ -1168,6 +1123,11 @@ def get_settings(request: Request, session: Session = Depends(get_session)):
     user_id = getattr(request.state, "user_id", None)
     user = session.get(User, user_id) if user_id is not None else None
     active_sessions = session.exec(select(AuthSession).where(AuthSession.user_id == user.id)).all() if user else []
+    try:
+        evaluation = model_evaluation()
+    except EvaluationDataError:
+        # Keep account settings available. The model endpoint explains the data error.
+        evaluation = None
     return {
         "integrations": _INTEGRATIONS_STATE,
         "ai_config": {
@@ -1182,10 +1142,11 @@ def get_settings(request: Request, session: Session = Depends(get_session)):
         "policies": _POLICIES_STATE,
         "ml_engine": {
             "name": "RF-IDS",
-            "version": "1.0.4",
-            "accuracy": 94.2,
-            "classifier": "Random Forest Classifier Active",
-        },
+            "version": evaluation["version"],
+            "accuracy": evaluation["metrics"]["accuracy"],
+            "dataset": evaluation["dataset"],
+            "classifier": evaluation["algorithm"],
+        } if evaluation else None,
         "user": {
             "id": user.id if user else 1,
             "name": user.name if user else "Security Administrator",
@@ -1285,10 +1246,12 @@ def _severity_weight(severity: str) -> int:
     return {"CRITICAL": 20, "HIGH": 10, "MEDIUM": 5, "LOW": 1}.get(severity.upper(), 0)
 
 def calculate_recorded_risk(session: Session) -> dict:
-    threats = [e for e in session.exec(select(ThreatEvent)).all()
+    threats = [e for e in session.exec(select(ThreatEvent).where(ThreatEvent.simulated.is_(False))).all()
                if e.status.lower() not in {"resolved", "closed"}]
-    findings = [f for f in session.exec(select(CSPMFinding)).all()
-                if f.status.lower() not in {"resolved", "closed"}]
+    latest = session.get(CSPMScan, 1)
+    findings = session.exec(select(CSPMFinding).where(CSPMFinding.status == "Open")).all() if (
+        latest and latest.last_complete_at
+    ) else []
     audit_findings = [f for f in session.exec(select(AuditFinding).order_by(AuditFinding.time.desc())).all()
                       if f.status.lower() not in {"resolved", "closed"}]
     # Repeated scans of the same observation should not increase the score.
@@ -1546,13 +1509,14 @@ def devsecops_continue_site_lens(crawl_id: str, req: SiteLensContinueRequest, re
 
 
 @app.get("/api/devsecops/audit/status")
-async def devsecops_audit_status():
+def devsecops_audit_status():
     return get_audit_status()
 
 @app.get("/api/devsecops/findings")
-async def get_audit_findings(session: Session = Depends(get_session)):
-    findings = session.exec(select(AuditFinding).order_by(AuditFinding.time.desc()).limit(100)).all()
-    return {"findings": findings}
+async def get_audit_findings(session: Session = Depends(get_session), run_id: str | None = None):
+    query = select(AuditFinding).order_by(AuditFinding.time.desc(), AuditFinding.id)
+    query = query.where(AuditFinding.run_id == run_id) if run_id else query.limit(100)
+    return {"findings": session.exec(query).all()}
 
 @app.post("/api/devsecops/findings/{finding_id}/resolve")
 async def resolve_audit_finding(finding_id: str, session: Session = Depends(get_session)):

@@ -34,8 +34,9 @@ function MetricCards({ data }: { data: OverviewData }) {
     {
       href: "/cspm",
       label: "Cloud security",
-      value: cspm?.total === 0 ? "—" : `${stats.cloud_security_score}%`,
-      detail: cspm?.total === 0 ? "No findings recorded" : cspm ? `${cspm.open} open · ${cspm.resolved} fixed` : "View cloud checks",
+      value: stats.cloud_security_score == null ? "—" : `${stats.cloud_security_score}%`,
+      detail: !cspm?.last_scan ? "No complete scan" : cspm.scan_status !== "complete"
+        ? "Last complete scan" : `${cspm.open} open · ${cspm.resolved} resolved`,
       icon: CloudCheck,
       tone: "bg-primary/10 text-primary",
     },

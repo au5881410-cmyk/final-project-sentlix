@@ -55,3 +55,41 @@ For enterprise-grade scalability.
 1. Push the `frontend/Dockerfile` and `backend/Dockerfile` to a container registry (AWS ECR, DockerHub, or GitHub Packages).
 2. Deploy the backend image to AWS ECS Fargate or Google Cloud Run.
 3. Deploy the frontend image, passing the backend URL as a build argument (`NEXT_PUBLIC_API_URL`).
+
+## Reading scan results
+
+The security audit dashboard counts stored observations from the selected run, including resolved records. The comparison uses the previous eight-stage report for the same target and matches observations by exact target and title. Differences in scan depth or skipped checks can change these counts. The **This run only** filter shows all observations for the current run. The default view shows the 100 most recent across runs.
+
+Bandit reports low or medium findings and suppressed tests as warnings. A high finding fails the check. Missing coverage, invalid report totals and scanner failures are surfaced separately. The pipeline's overall status prioritizes failures over incomplete checks. Review the individual stage reasons even when a run has already failed.
+
+### Read-only AWS assessment
+
+The backend uses one configured AWS account per deployment. S3 general-purpose bucket and IAM checks cover the account. EC2 security groups and EBS volumes use the selected region. The region comes from `AWS_REGION`, then the SDK configuration, then `us-east-1`. Supply credentials through the backend's AWS SDK credential chain, such as a workload role or a local profile. The scanner skips EC2 instance metadata unless you explicitly set `AWS_EC2_METADATA_DISABLED=false` on the backend.
+
+| Check | Required read actions |
+| --- | --- |
+| Bucket Block Public Access and versioning | `s3:ListAllMyBuckets`, `s3:GetBucketPublicAccessBlock`, `s3:GetBucketVersioning` |
+| TCP ingress for SSH and RDP, EBS encryption | `ec2:DescribeSecurityGroups`, `ec2:DescribeVolumes` |
+| Console MFA and root access keys | `iam:ListUsers`, `iam:GetLoginProfile`, `iam:ListMFADevices`, `iam:GetAccountSummary` |
+
+The S3 finding describes the four bucket-level settings. Effective access also depends on [account and organization controls](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html). Security group findings describe [ingress permissions](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_IpPermission.html). They do not demonstrate that a service is reachable.
+
+A complete assessment replaces the last complete inventory, including when it returns zero findings. Incomplete attempts display the coverage gaps and any partial evidence separately. The score and open counts retain the last complete inventory. Records from versions without coverage metadata remain visible as unverified until the first complete scan. **Mark resolved** changes SentinelX tracking only. A later complete scan reopens configurations that still match a rule.
+
+### Evaluating the threat detector
+
+With no local dataset configured, the Threats page evaluates the loaded model on 2,000 synthetic flows. The generator uses a different seed from training. This checks model behavior on the same synthetic distribution and cannot establish real-world performance.
+
+To evaluate your own independently labeled sample, set the backend environment variable `SENTINELX_EVALUATION_CSV` to a local UTF-8 CSV path. In a container, mount the file read-only and use its path inside the container. Keep it outside the repository and image. Use this header and include only these six fields.
+
+```csv
+packet_size,duration,failed_logins,unique_ports_accessed,bytes_sent,label
+```
+
+Use packet size and transfer volume in bytes, duration in seconds and nonnegative integer counts for logins and ports. Use labels `Normal`, `Port Scan`, `Brute Force` or `DoS`. Include benign flows as well as attacks to measure both false alarms and misses. The file limit is 16 MiB and 100,000 rows. Invalid data disables the evaluation until corrected. The backend caches aggregate results by model and file metadata. Reopen the Threats page after replacing the file.
+
+Accuracy requires an exact class match. The confusion matrix shows the actual class by row and predicted class by column. Macro precision, recall and F1 weight each class present in labels or predictions equally. A false alarm is a benign flow classified as an attack. A missed attack is an attack classified as normal. The evaluation uses local inference, returns aggregate results, and leaves the trained model and event history unchanged.
+
+### Running the offline regression suite
+
+Run `python -m pytest -q tests` from `backend/` with the project environment active and pytest installed. The tests use temporary databases and fixture responses, and block outbound Python socket connections. From `frontend/`, run `node --test --test-isolation=none tests/*.test.*` with Node 24 and `npm run build` to check the dashboard.
