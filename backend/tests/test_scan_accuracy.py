@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlmodel import Session, SQLModel, create_engine
 
 from app import database, main
+from app.assistant.service import collect_context
 from app.cspm import rules, scanner
 from app.cspm.aws_checks import CloudAssessment
 from app.devsecops import service
@@ -136,8 +137,10 @@ def test_simulations_do_not_inflate_risk_or_create_confidence(session):
                             status="Open", simulated=True))
     session.commit()
     assert main.calculate_recorded_risk(session)["overall_risk"] == 0
-    assert asyncio.run(main.get_threats(session))[0]["confidence"] is None
+    row = asyncio.run(main.get_threats(session))[0]
+    assert row["confidence"] is None and row["destination"] is None
     assert asyncio.run(main.get_overview(session))["recent_events"][0]["confidence"] is None
+    assert collect_context(session)["threat_events"][0]["destination"] is None
 
 
 def test_model_reports_cross_class_errors_even_when_both_predictions_are_attacks():
@@ -150,9 +153,21 @@ def test_model_reports_cross_class_errors_even_when_both_predictions_are_attacks
     assert result["confusion_matrix"][1]["predicted"]["DoS"] == 1
 
 
-def test_loaded_model_metrics_come_from_synthetic_predictions_and_feature_weights():
-    result = main.get_model_details()
-    assert "synthetic" in result["dataset"]
+def test_sample_accuracy_preserves_a_single_error_or_success_in_large_files():
+    labels = ["Normal", "DoS"]
+    predicted = ["Normal"] * 99_999 + ["DoS"]
+    assert evaluation.classification_metrics(["Normal"] * 100_000, predicted, labels)["metrics"]["accuracy"] == 99.999
+    assert evaluation.classification_metrics(["DoS"] * 100_000, predicted, labels)["metrics"]["accuracy"] == 0.001
+
+
+def test_loaded_model_metrics_come_from_predictions_and_feature_weights():
+    # Generated flows are an explicit test fixture, never the dashboard default.
+    from app.ml.train import generate_synthetic_data
+
+    sample = generate_synthetic_data(samples=2000, seed=2026)
+    result = evaluation.model_evaluation(upload=sample.to_csv(index=False).encode())
+    assert result["source"] == "uploaded_csv"
+    assert result["metrics"]["benign_flows"] == 1200
     assert result["sample_count"] == 2000
     rows = result["confusion_matrix"]
     assert sum(sum(row["predicted"].values()) for row in rows) == result["sample_count"]

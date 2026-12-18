@@ -47,8 +47,44 @@ def client(anonymous_client):
 def test_model_telemetry_api(client):
     response = client.get("/api/threats/model")
     assert response.status_code == 200
-    assert response.json()["source"] == "synthetic"
-    assert response.json()["metrics"]["benign_flows"] == 1200
+    data = response.json()
+    assert data["source"] == "none"
+    assert data["sample_count"] == 0 and data["metrics"] is None
+    assert data["features"] and data["tree_count"] > 0 and not data["confusion_matrix"]
+    assert client.get("/api/settings").json()["ml_engine"]["accuracy"] is None
+
+
+EVALUATE = "/api/threats/model/evaluate"
+CSV_TYPE = {"Content-Type": "text/csv; charset=utf-8"}
+LABELED_FLOWS = (
+    b"packet_size,duration,failed_logins,unique_ports_accessed,bytes_sent,label\n"
+    b"320,1.5,0,2,450,DoS\n125,4.5,25,1,500,Normal\n"
+)
+
+
+def test_evaluate_requires_authentication(anonymous_client):
+    assert anonymous_client.post(EVALUATE, content=LABELED_FLOWS, headers=CSV_TYPE).status_code == 401
+
+
+def test_evaluate_uploaded_csv_is_request_scoped_and_does_not_log_events(client):
+    before = client.get("/api/threats").json()
+    response = client.post(EVALUATE, content=LABELED_FLOWS, headers=CSV_TYPE)
+    assert response.status_code == 200
+    result = response.json()
+    assert result["source"] == "uploaded_csv" and result["sample_count"] == 2
+    assert result["metrics"]["accuracy"] == 0
+    assert result["metrics"]["false_alarms"] == result["metrics"]["missed_attacks"] == 1
+    assert "320,1.5" not in response.text
+    assert client.get("/api/threats/model").json()["metrics"] is None
+    assert client.get("/api/threats").json() == before
+
+
+def test_evaluate_rejects_bad_files(client, monkeypatch):
+    assert client.post(EVALUATE, content=LABELED_FLOWS).status_code == 415
+    for body in (b"", b"\xff", b"not,valid", LABELED_FLOWS.replace(b"DoS", b"unknown")):
+        assert client.post(EVALUATE, content=body, headers=CSV_TYPE).status_code == 422
+    monkeypatch.setattr(main, "MAX_CSV_BYTES", 10)
+    assert client.post(EVALUATE, content=LABELED_FLOWS, headers=CSV_TYPE).status_code == 413
 
 
 def test_health_endpoint(client):

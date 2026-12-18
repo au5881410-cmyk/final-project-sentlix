@@ -717,7 +717,7 @@ export default function OverviewPage() {
                       </td>
 
                       <td className="px-4 py-2.5 whitespace-nowrap font-mono text-xs text-muted-foreground">
-                        {event.destination || "api-gateway:443"}
+                        {event.destination || "—"}
                       </td>
 
                       <td className="px-4 py-2.5 whitespace-nowrap">

@@ -3,16 +3,18 @@
 import csv
 import os
 from functools import lru_cache
+from io import BytesIO, TextIOWrapper
 from pathlib import Path
 from time import perf_counter
+from typing import TextIO
 
 import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 
 from app.ml import predict
-from app.ml.train import generate_synthetic_data
 
+MAX_CSV_BYTES = 16 * 1024 * 1024
 FEATURES = {
     "bytes_sent": "Total bytes sent during the flow",
     "packet_size": "Packet size in bytes",
@@ -26,20 +28,16 @@ class EvaluationDataError(ValueError):
     """A configured dataset could not be evaluated safely."""
 
 
-def _read_flows(path: Path, labels: list[str]) -> pd.DataFrame:
-    # Only open a local file. Avoid URL and compression inference from filenames.
-    if not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
-        raise EvaluationDataError("Use a local evaluation CSV of at most 16 MiB.")
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.reader(handle, strict=True)
-        columns = next(reader, [])
-        if len(columns) != len(FEATURES) + 1 or set(columns) != set(FEATURES) | {"label"}:
-            raise EvaluationDataError("The evaluation CSV must have five model features and a label column.")
-        records = []
-        for row in reader:
-            if len(row) != len(columns) or len(records) >= 100_000:
-                raise EvaluationDataError("Check the evaluation CSV row widths and the 100,000 row limit.")
-            records.append(row)
+def _read_flows(handle: TextIO, labels: list[str]) -> pd.DataFrame:
+    reader = csv.reader(handle, strict=True)
+    columns = next(reader, [])
+    if len(columns) != len(FEATURES) + 1 or set(columns) != set(FEATURES) | {"label"}:
+        raise EvaluationDataError("The evaluation CSV must have five model features and a label column.")
+    records = []
+    for row in reader:
+        if len(row) != len(columns) or len(records) >= 100_000:
+            raise EvaluationDataError("Check the evaluation CSV row widths and the 100,000 row limit.")
+        records.append(row)
     flows = pd.DataFrame(records, columns=columns)
     if flows.empty or not flows["label"].isin(labels).all():
         raise EvaluationDataError("The evaluation CSV needs labeled flows from the supported classes.")
@@ -49,6 +47,12 @@ def _read_flows(path: Path, labels: list[str]) -> pd.DataFrame:
     if (data[["failed_logins", "unique_ports_accessed"]] % 1 != 0).any().any():
         raise EvaluationDataError("Login and port counts must be whole numbers.")
     return data.assign(label=flows["label"])
+
+
+def _score_percent(ratio: float) -> float:
+    # With up to 100,000 flows, two decimals can hide a single error or correct prediction.
+    percent = float(ratio) * 100
+    return round(percent, 4 if round(percent, 2) in (0, 100) else 2)
 
 
 def classification_metrics(actual, predicted, labels: list[str]) -> dict:
@@ -73,10 +77,10 @@ def classification_metrics(actual, predicted, labels: list[str]) -> dict:
         "classes": labels,
         "sample_count": len(actual),
         "metrics": {
-            "accuracy": round(100 * accuracy_score(actual, predicted), 2),
-            "precision": round(100 * precision, 2),
-            "recall": round(100 * recall, 2),
-            "f1_score": round(100 * f1, 2),
+            "accuracy": _score_percent(accuracy_score(actual, predicted)),
+            "precision": _score_percent(precision),
+            "recall": _score_percent(recall),
+            "f1_score": _score_percent(f1),
             "false_alarms": normal["predicted_attack"],
             "benign_flows": total_benign,
             "missed_attacks": sum(row["predicted_normal"] for row in rows if row["actual"] != "Normal"),
@@ -86,50 +90,65 @@ def classification_metrics(actual, predicted, labels: list[str]) -> dict:
     }
 
 
-@lru_cache(maxsize=1)
-def _evaluate(classifier, encoder, source: tuple[Path, int, int] | None) -> dict:
-    labels = encoder.classes_.tolist()
-    if source:
-        flows = _read_flows(source[0], labels)
-        dataset = f"{len(flows):,} labeled flows from the configured local CSV. Results apply to this sample."
-    else:
-        # The training generator uses seed 42. Keep this evaluation independent.
-        flows = generate_synthetic_data(samples=2000, seed=2026)
-        dataset = f"{len(flows):,} synthetic flows from the training generator with a separate seed. Production accuracy is unknown."
-    data = flows.loc[:, classifier.feature_names_in_]
-    start = perf_counter()
-    predictions = classifier.predict(data)
-    elapsed_ms = (perf_counter() - start) * 1000
-    result = classification_metrics(flows["label"], encoder.inverse_transform(predictions), labels)
-    result["metrics"]["latency_ms"] = round(elapsed_ms / len(flows), 4)
+def _model_details(classifier, encoder) -> dict:
     features = [
         {"name": name, "importance": round(float(weight) * 100, 2), "description": FEATURES[name]}
         for name, weight in zip(classifier.feature_names_in_, classifier.feature_importances_, strict=True)
     ]
     return {
-        **result,
         "model_name": "Random Forest Intrusion Detector (RF-IDS)",
-        "version": "1.0.4",
-        "status": "ACTIVE",
         "algorithm": str(classifier),
+        "tree_count": len(classifier.estimators_),
+        "classes": encoder.classes_.tolist(),
         "features": sorted(features, key=lambda item: item["importance"], reverse=True),
-        "dataset": dataset,
-        "source": "local_csv" if source else "synthetic",
+        "source": "none",
+        "sample_count": 0,
+        "metrics": None,
+        "confusion_matrix": [],
+        "dataset": "No labeled flows supplied.",
     }
 
 
-def model_evaluation() -> dict | None:
+def _evaluate(classifier, encoder, handle: TextIO, source: str) -> dict:
+    details = _model_details(classifier, encoder)
+    flows = _read_flows(handle, details["classes"])
+    data = flows.loc[:, classifier.feature_names_in_]
+    start = perf_counter()
+    predictions = classifier.predict(data)
+    elapsed_ms = (perf_counter() - start) * 1000
+    result = classification_metrics(flows["label"], encoder.inverse_transform(predictions), details["classes"])
+    result["metrics"]["latency_ms"] = round(elapsed_ms / len(flows), 4)
+    return {
+        **details,
+        **result,
+        "dataset": f"{len(flows):,} labeled flows from the {'uploaded' if source == 'uploaded_csv' else 'configured'} CSV.",
+        "source": source,
+    }
+
+
+@lru_cache(maxsize=1)
+def _evaluate_file(classifier, encoder, path: Path, modified_ns: int, size: int) -> dict:
+    # Cache only server-configured data. File size and modification time invalidate the entry.
+    if not path.is_file() or size > MAX_CSV_BYTES:
+        raise EvaluationDataError("Use a local evaluation CSV of at most 16 MiB.")
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return _evaluate(classifier, encoder, handle, "local_csv")
+
+
+def model_evaluation(upload: bytes | None = None) -> dict | None:
     if (predict.clf is None or predict.le is None) and not predict.load_model():
         return None
     configured = os.getenv("SENTINELX_EVALUATION_CSV", "").strip()
     try:
-        source = None
+        if upload is not None:
+            with TextIOWrapper(BytesIO(upload), encoding="utf-8-sig", newline="") as handle:
+                return _evaluate(predict.clf, predict.le, handle, "uploaded_csv")
         if configured:
             path = Path(configured)
             stat = path.stat()
-            source = (path, stat.st_mtime_ns, stat.st_size)
-        return _evaluate(predict.clf, predict.le, source)
+            return _evaluate_file(predict.clf, predict.le, path, stat.st_mtime_ns, stat.st_size)
+        return _model_details(predict.clf, predict.le)
     except EvaluationDataError:
         raise
     except (OSError, ValueError, KeyError, csv.Error) as exc:
-        raise EvaluationDataError("Check the detector and the configured evaluation data.") from exc
+        raise EvaluationDataError("Check the model and the UTF-8 evaluation CSV.") from exc

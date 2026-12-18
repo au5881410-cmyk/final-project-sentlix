@@ -54,8 +54,8 @@ interface AIConfig {
 
 interface MLEngineInfo {
   name: string;
-  version: string;
-  accuracy: number;
+  tree_count: number;
+  accuracy: number | null;
   dataset: string;
   classifier: string;
 }
@@ -1258,7 +1258,7 @@ export default function SettingsPage() {
               {mlEngine && (
                 <Link href="/threats" className="ds-panel flex flex-wrap items-center gap-3 p-5 transition-colors hover:border-primary">
                   <Cpu className="size-5 text-primary" aria-hidden="true" />
-                  <span className="flex-1 text-sm font-semibold">Detection model · {mlEngine.name} v{mlEngine.version}</span>
+                  <span className="flex-1 text-sm font-semibold">Detection model · {mlEngine.name}{mlEngine.tree_count ? ` · ${mlEngine.tree_count} trees` : ""}</span>
                   <span className="flex items-center gap-1 text-sm font-bold text-primary">View details <ArrowRight className="size-4" aria-hidden="true" /></span>
                 </Link>
               )}

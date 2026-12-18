@@ -78,17 +78,19 @@ A complete assessment replaces the last complete inventory, including when it re
 
 ### Evaluating the threat detector
 
-With no local dataset configured, the Threats page evaluates the loaded model on 2,000 synthetic flows. The generator uses a different seed from training. This checks model behavior on the same synthetic distribution and cannot establish real-world performance.
+The Threats page reads the loaded forest’s feature weights, class labels and tree count. Accuracy stays unmeasured until you supply independently labeled flows. The bundled detector was trained on generated data. Its confidence on a prediction cannot establish accuracy on production traffic.
 
-To evaluate your own independently labeled sample, set the backend environment variable `SENTINELX_EVALUATION_CSV` to a local UTF-8 CSV path. In a container, mount the file read-only and use its path inside the container. Keep it outside the repository and image. Use this header and include only these six fields.
+In **Threats**, select **Evaluate CSV**, choose a UTF-8 file and select **Run evaluation**. The authenticated backend processes the file in memory. It keeps no uploaded file or results, records the request status in the audit log and returns aggregate scores to the open page. **Clear upload results** returns to the server’s configured sample, if available.
+
+To provide a shared sample for all users, set the backend environment variable `SENTINELX_EVALUATION_CSV` to a local UTF-8 CSV path. In a container, mount the file read-only and use its path inside the container. Keep it outside the repository and image. Use this header and include only these six fields.
 
 ```csv
 packet_size,duration,failed_logins,unique_ports_accessed,bytes_sent,label
 ```
 
-Use packet size and transfer volume in bytes, duration in seconds and nonnegative integer counts for logins and ports. Use labels `Normal`, `Port Scan`, `Brute Force` or `DoS`. Include benign flows as well as attacks to measure both false alarms and misses. The file limit is 16 MiB and 100,000 rows. Invalid data disables the evaluation until corrected. The backend caches aggregate results by model and file metadata. Reopen the Threats page after replacing the file.
+Use packet size and transfer volume in bytes, duration in seconds and nonnegative integer counts for logins and ports. Use labels `Normal`, `Port Scan`, `Brute Force` or `DoS`. Include benign flows as well as attacks to measure both false alarms and misses. The file limit is 16 MiB and 100,000 rows. Invalid data disables the evaluation until corrected. The backend caches aggregate results by model and file metadata. Refresh the Threats page after replacing the file. The same header, limits and validation apply to uploads.
 
-Accuracy requires an exact class match. The confusion matrix shows the actual class by row and predicted class by column. Macro precision, recall and F1 weight each class present in labels or predictions equally. A false alarm is a benign flow classified as an attack. A missed attack is an attack classified as normal. The evaluation uses local inference, returns aggregate results, and leaves the trained model and event history unchanged.
+Accuracy requires an exact class match. The confusion matrix shows the actual class by row and predicted class by column. Macro precision, recall and F1 weight each class present in labels or predictions equally. A false alarm is a benign flow classified as an attack. A missed attack is an attack classified as normal. Average time per flow measures batch prediction time divided by the number of flows. Evaluation leaves the trained model and event history unchanged.
 
 ### Running the offline regression suite
 

@@ -129,7 +129,7 @@ def collect_context(session: Optional[Session]) -> Dict[str, Any]:
         "cloud_findings": [{"id": f.id, "rule_id": getattr(f, "rule_id", None), "finding": f.finding,
                             "resource": f.resource, "severity": f.severity, "status": f.status} for f in cloud],
         "threat_events": [{"id": t.id, "type": t.type, "source": t.source,
-                           "destination": getattr(t, "destination", None) or "10.0.1.50:443",
+                           "destination": t.destination,
                            "confidence": getattr(t, "confidence", None),
                            "simulated": bool(getattr(t, "simulated", False)),
                            "severity": t.severity, "status": t.status} for t in threats],
@@ -198,7 +198,8 @@ def _local_response(context: Dict[str, Any], provider_failed: bool, prompt: str 
             lines.append(f"- Top attacking IPs: {formatted_ips}")
         for t in threats[:5]:
             sim_tag = " [Simulated]" if t.get("simulated") else ""
-            lines.append(f"- `{t['id']}` **{t['type']}** ({t['severity']}){sim_tag} from `{t['source']}` -> `{t['destination']}` ({t['status']})")
+            destination = f" to `{t['destination']}`" if t.get("destination") else ""
+            lines.append(f"- `{t['id']}` **{t['type']}** ({t['severity']}){sim_tag} from `{t['source']}`{destination} ({t['status']})")
 
     if not summary.get("cloud_inventory_time"):
         lines.append("There is no complete AWS assessment yet.")

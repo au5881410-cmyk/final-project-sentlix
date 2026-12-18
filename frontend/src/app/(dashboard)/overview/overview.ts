@@ -105,7 +105,7 @@ export interface OverviewData {
     timestamp?: string;
     type: string;
     source: string;
-    destination?: string;
+    destination?: string | null;
     confidence?: number | null;
     severity: string;
     status: string;

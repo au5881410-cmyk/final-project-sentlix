@@ -495,7 +495,7 @@ async def get_overview(session: Session = Depends(get_session)):
                 "timestamp": _iso(evt.time),
                 "type": evt.type,
                 "source": evt.source,
-                "destination": getattr(evt, "destination", None) or _default_destination(evt.type),
+                "destination": evt.destination,
                 "confidence": evt.confidence,
                 "severity": evt.severity,
                 "status": evt.status,
@@ -534,21 +534,9 @@ class NetworkEvent(BaseModel):
     destination: str
 
 from app.ml.predict import analyze_event
-from app.ml.evaluation import EvaluationDataError, model_evaluation
+from app.ml.evaluation import MAX_CSV_BYTES, EvaluationDataError, model_evaluation
 from datetime import datetime, timezone
 import uuid
-
-def _default_destination(attack_type: str) -> str:
-    t = (attack_type or "").lower()
-    if "brute" in t or "ssh" in t:
-        return "10.0.1.50:22"
-    if "scan" in t:
-        return "10.0.1.0/24"
-    if "dos" in t or "ddos" in t:
-        return "10.0.1.100:80"
-    if "sql" in t:
-        return "10.0.1.100:443"
-    return "10.0.1.50:443"
 
 @app.get("/api/threats")
 async def get_threats(session: Session = Depends(get_session)):
@@ -559,7 +547,7 @@ async def get_threats(session: Session = Depends(get_session)):
             "time": evt.time.strftime("%H:%M:%S"),
             "type": evt.type,
             "source": evt.source,
-            "destination": getattr(evt, "destination", None) or _default_destination(evt.type),
+            "destination": evt.destination,
             "severity": evt.severity,
             "status": evt.status,
             "simulated": evt.simulated,
@@ -584,7 +572,7 @@ async def _analyze_threat(event: NetworkEvent, session: Session, simulated: bool
         time=datetime.now(timezone.utc),
         type=analysis["prediction"],
         source=event.source_ip,
-        destination=event.destination or _default_destination(analysis["prediction"]),
+        destination=event.destination.strip() or None,
         confidence=analysis.get("confidence"),
         severity=analysis["severity"],
         status="Open",
@@ -635,6 +623,24 @@ def get_model_details():
         evaluation = model_evaluation()
     except EvaluationDataError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if evaluation is None:
+        raise HTTPException(status_code=503, detail="The detection model is unavailable.")
+    return evaluation
+
+
+@app.post("/api/threats/model/evaluate")
+async def evaluate_model_csv(request: Request):
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "text/csv":
+        raise HTTPException(status_code=415, detail="Send a UTF-8 CSV file.")
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > MAX_CSV_BYTES:
+            raise HTTPException(status_code=413, detail="The CSV exceeds the 16 MiB limit.")
+        content.extend(chunk)
+    try:
+        evaluation = await asyncio.to_thread(model_evaluation, bytes(content))
+    except EvaluationDataError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if evaluation is None:
         raise HTTPException(status_code=503, detail="The detection model is unavailable.")
     return evaluation
@@ -944,10 +950,10 @@ def seed_baseline_data():
             
             now = datetime.now(timezone.utc)
             base_events = [
-                ThreatEvent(id=f"EVT-{uuid.uuid4().hex[:6].upper()}", time=now - timedelta(minutes=6), type="SQL Injection", source="45.33.12.9", severity="CRITICAL", status="Open"),
-                ThreatEvent(id=f"EVT-{uuid.uuid4().hex[:6].upper()}", time=now - timedelta(minutes=15), type="Port Scan", source="198.51.100.44", severity="HIGH", status="Open"),
-                ThreatEvent(id=f"EVT-{uuid.uuid4().hex[:6].upper()}", time=now - timedelta(minutes=32), type="Brute Force", source="203.0.113.89", severity="CRITICAL", status="Open"),
-                ThreatEvent(id=f"EVT-{uuid.uuid4().hex[:6].upper()}", time=now - timedelta(minutes=55), type="Anomaly", source="10.0.4.12", severity="MEDIUM", status="Investigate"),
+                ThreatEvent(simulated=True, id=f"EVT-{uuid.uuid4().hex[:6].upper()}", time=now - timedelta(minutes=6), type="SQL Injection", source="45.33.12.9", severity="CRITICAL", status="Open"),
+                ThreatEvent(simulated=True, id=f"EVT-{uuid.uuid4().hex[:6].upper()}", time=now - timedelta(minutes=15), type="Port Scan", source="198.51.100.44", severity="HIGH", status="Open"),
+                ThreatEvent(simulated=True, id=f"EVT-{uuid.uuid4().hex[:6].upper()}", time=now - timedelta(minutes=32), type="Brute Force", source="203.0.113.89", severity="CRITICAL", status="Open"),
+                ThreatEvent(simulated=True, id=f"EVT-{uuid.uuid4().hex[:6].upper()}", time=now - timedelta(minutes=55), type="Anomaly", source="10.0.4.12", severity="MEDIUM", status="Investigate"),
             ]
             session.add_all(base_events)
             session.commit()
@@ -1142,8 +1148,8 @@ def get_settings(request: Request, session: Session = Depends(get_session)):
         "policies": _POLICIES_STATE,
         "ml_engine": {
             "name": "RF-IDS",
-            "version": evaluation["version"],
-            "accuracy": evaluation["metrics"]["accuracy"],
+            "tree_count": evaluation["tree_count"],
+            "accuracy": evaluation["metrics"]["accuracy"] if evaluation["metrics"] else None,
             "dataset": evaluation["dataset"],
             "classifier": evaluation["algorithm"],
         } if evaluation else None,

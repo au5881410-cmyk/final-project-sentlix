@@ -1,7 +1,7 @@
 "use client";
 
 import { API_URL, apiFetch as fetch, getCachedData, setCachedData } from "@/lib/api";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { TrafficSimulator } from "@/components/TrafficSimulator";
@@ -16,51 +16,20 @@ import {
   X,
   RefreshCw,
   Sparkles,
-  ChevronDown,
   Radio,
   Server,
   Loader2,
   Cpu,
-  Activity,
 } from "lucide-react";
 
-interface ThreatModelTelemetry {
-  model_name: string;
-  version: string;
-  status: string;
-  algorithm: string;
-  dataset: string;
-  source: "local_csv" | "synthetic";
-  metrics: {
-    accuracy: number;
-    precision: number;
-    recall: number;
-    f1_score: number;
-    latency_ms: number;
-    false_alarms: number;
-    benign_flows: number;
-    missed_attacks: number;
-    attack_flows: number;
-  };
-  features: {
-    name: string;
-    importance: number;
-    description: string;
-  }[];
-  sample_count: number;
-  classes: string[];
-  confusion_matrix: {
-    actual: string;
-    predicted: Record<string, number>;
-  }[];
-}
+import { flowCount, ModelEvaluation, readEvaluation, type ThreatModelTelemetry } from "./ModelEvaluation";
 
 interface ThreatData {
   id: string;
   time: string;
   type: string;
   source: string;
-  destination: string;
+  destination: string | null;
   severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
   status: string;
   confidence: number | null;
@@ -69,13 +38,15 @@ interface ThreatData {
 
 export default function ThreatDetectionPage() {
   const cachedThreats = getCachedData<ThreatData[]>("/api/threats");
-  const cachedModel = getCachedData<ThreatModelTelemetry>("/api/threats/model");
   const [threats, setThreats] = useState<ThreatData[]>(cachedThreats ?? []);
   const [loading, setLoading] = useState(cachedThreats === null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [modelTelemetry, setModelTelemetry] = useState<ThreatModelTelemetry | null>(cachedModel);
+  const [serverModel, setServerModel] = useState<ThreatModelTelemetry | null>(null);
+  const [uploadedModel, setUploadedModel] = useState<ThreatModelTelemetry | null>(null);
+  const modelTelemetry = uploadedModel ?? serverModel;
+  const metrics = modelTelemetry?.metrics;
+  const [streamError, setStreamError] = useState(false);
   const [modelError, setModelError] = useState("");
-  const [showModelDetails, setShowModelDetails] = useState(true);
   const [copiedIp, setCopiedIp] = useState<string | null>(null);
   const [updatingThreatId, setUpdatingThreatId] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
@@ -99,81 +70,50 @@ export default function ThreatDetectionPage() {
     setTimeout(() => setCopiedIp((cur) => (cur === text ? null : cur)), 2000);
   };
 
-  const fetchThreats = async () => {
-    try {
-      const res = await fetch(`${API_URL}/api/threats`);
-      if (!res.ok) throw new Error("Threats endpoint unavailable");
-      const data = await res.json();
-      setCachedData("/api/threats", data);
-      setThreats(data);
-    } catch (error) {
-      console.error("Failed to fetch threats:", error);
-    } finally {
-      setLoading(false);
-      setIsRefreshing(false);
-    }
-  };
+  const fetchThreats = useCallback((signal?: AbortSignal) =>
+    fetch(`${API_URL}/api/threats`, { signal })
+      .then(async res => {
+        if (!res.ok) throw new Error("Event history unavailable");
+        const data: ThreatData[] = await res.json();
+        if (!Array.isArray(data)) throw new Error("Invalid event history");
+        if (signal?.aborted) return;
+        setCachedData("/api/threats", data);
+        setThreats(data);
+        setStreamError(false);
+      })
+      .catch(() => { if (!signal?.aborted) setStreamError(true); })
+      .finally(() => { if (!signal?.aborted) setLoading(false); }), []);
 
-  const handleManualRefresh = () => {
+  const fetchModel = useCallback((signal?: AbortSignal) =>
+    fetch(`${API_URL}/api/threats/model`, { signal, cache: "no-store" })
+      .then(readEvaluation)
+      .then(data => {
+        if (signal?.aborted) return;
+        setServerModel(data);
+        setModelError("");
+      })
+      .catch(error => {
+        if (signal?.aborted) return;
+        setServerModel(null);
+        setModelError(error instanceof Error ? error.message : "Could not load the detector.");
+      }), []);
+
+  const handleManualRefresh = async () => {
     setIsRefreshing(true);
-    void fetchThreats();
+    await Promise.all([fetchThreats(), fetchModel()]);
+    setIsRefreshing(false);
   };
 
   useEffect(() => {
-    let isCancelled = false;
-
-    const loadInitialData = async () => {
-      try {
-        const [threatsRes, modelRes] = await Promise.all([
-          fetch(`${API_URL}/api/threats`),
-          fetch(`${API_URL}/api/threats/model`),
-        ]);
-
-        if (threatsRes.ok && !isCancelled) {
-          const threatsJson = await threatsRes.json();
-          setCachedData("/api/threats", threatsJson);
-          setThreats(threatsJson);
-        }
-
-        if (modelRes.ok && !isCancelled) {
-          const modelJson: ThreatModelTelemetry | null = await modelRes.json();
-          if (modelJson?.metrics && Array.isArray(modelJson.classes) && Array.isArray(modelJson.features) && Array.isArray(modelJson.confusion_matrix)) {
-            setCachedData("/api/threats/model", modelJson);
-            setModelTelemetry(modelJson);
-            setModelError("");
-          } else {
-            setModelTelemetry(null);
-            setModelError("The model evaluation response was incomplete.");
-          }
-        } else if (!isCancelled) {
-          const failure: { detail?: string } = await modelRes.json();
-          setModelTelemetry(null);
-          setModelError(typeof failure.detail === "string" ? failure.detail : "Model evaluation is unavailable.");
-        }
-      } catch (err) {
-        if (!isCancelled) {
-          setModelTelemetry(null);
-          setModelError("Could not refresh the model evaluation.");
-        }
-        console.error("Initial data load error:", err);
-      } finally {
-        if (!isCancelled) {
-          setLoading(false);
-        }
-      }
-    };
-
-    void loadInitialData();
-
-    const timer = setInterval(() => {
-      void fetchThreats();
-    }, 10000);
-
+    const controller = new AbortController();
+    void fetchThreats(controller.signal);
+    void fetchModel(controller.signal);
+    const timer = setInterval(() => void fetchThreats(controller.signal), 10000);
     return () => {
-      isCancelled = true;
+      controller.abort();
       clearInterval(timer);
     };
-  }, []);
+  }, [fetchModel, fetchThreats]);
 
   const handleUpdateThreatStatus = async (threatId: string, newStatus: string) => {
     setUpdatingThreatId(threatId);
@@ -198,11 +138,11 @@ export default function ThreatDetectionPage() {
   };
 
   const criticalCount = useMemo(
-    () => threats.filter((t) => t.severity === "CRITICAL").length,
+    () => threats.filter((t) => !t.simulated && t.severity === "CRITICAL").length,
     [threats]
   );
   const highCount = useMemo(
-    () => threats.filter((t) => t.severity === "HIGH").length,
+    () => threats.filter((t) => !t.simulated && t.severity === "HIGH").length,
     [threats]
   );
   const openCount = useMemo(
@@ -210,7 +150,7 @@ export default function ThreatDetectionPage() {
     [threats]
   );
   const uniqueSources = useMemo(
-    () => new Set(threats.map((t) => t.source)).size,
+    () => new Set(threats.filter(t => !t.simulated).map(t => t.source).filter(Boolean)).size,
     [threats]
   );
   const simulatedCount = useMemo(
@@ -218,14 +158,16 @@ export default function ThreatDetectionPage() {
     [threats]
   );
   const avgConfidence = useMemo(() => {
-    const valid = threats.filter((t) => typeof t.confidence === "number");
+    const valid = threats.filter(t => !t.simulated && typeof t.confidence === "number" && t.confidence >= 0 && t.confidence <= 100);
     if (!valid.length) return null;
     const sum = valid.reduce((acc, t) => {
       const c = t.confidence ?? 0;
       return acc + (c > 1 ? c : c * 100);
     }, 0);
-    return Math.round(sum / valid.length);
+    return Number((sum / valid.length).toFixed(2));
   }, [threats]);
+
+  const hasEventsData = !loading && (!streamError || threats.length > 0);
 
   const filteredThreats = useMemo(() => {
     return threats.filter((item) => {
@@ -235,7 +177,7 @@ export default function ThreatDetectionPage() {
         item.id.toLowerCase().includes(query) ||
         item.type.toLowerCase().includes(query) ||
         item.source.toLowerCase().includes(query) ||
-        item.destination.toLowerCase().includes(query);
+        (item.destination ?? "").toLowerCase().includes(query);
 
       const matchesSeverity =
         severityFilter === "ALL" || item.severity.toUpperCase() === severityFilter;
@@ -287,13 +229,9 @@ export default function ThreatDetectionPage() {
                 <Radio className="w-3 h-3 text-emerald-500" />
                 Event history
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-2.5 py-0.5 text-xs font-medium text-primary">
-                <Shield className="w-3 h-3 shrink-0" aria-hidden="true" />
-                Random Forest IDS
-              </span>
             </div>
             <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              Review the latest 50 events and compare model predictions with labeled data.
+              Review up to 50 recent events and evaluate predictions against labeled data.
             </p>
           </div>
         </div>
@@ -320,6 +258,11 @@ export default function ThreatDetectionPage() {
 
       <TrafficSimulator onComplete={fetchThreats} />
 
+      {streamError && (
+        <p role="alert" className="ds-panel p-4 text-sm text-warning-foreground">
+          {threats.length ? "Could not refresh events. Showing the last available records." : "Threat events are unavailable. Try refreshing."}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <div className="ds-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -331,16 +274,16 @@ export default function ThreatDetectionPage() {
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-2xl font-bold font-mono text-foreground">
-                {threats.length}
+                {hasEventsData ? threats.length : "—"}
               </span>
               <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                {openCount} Open
+                {hasEventsData ? openCount : "—"} Open
               </span>
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
-              <span>{threats.length - simulatedCount} recorded</span>
+              <span>{hasEventsData ? threats.length - simulatedCount : "—"} recorded</span>
               <span>•</span>
-              <span className="text-primary font-medium">{simulatedCount} simulated</span>
+              <span className="text-primary font-medium">{hasEventsData ? simulatedCount : "—"} simulated</span>
             </div>
           </div>
         </div>
@@ -355,14 +298,14 @@ export default function ThreatDetectionPage() {
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-2xl font-bold font-mono text-critical-foreground">
-                {criticalCount}
+                {hasEventsData ? criticalCount : "—"}
               </span>
               <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                {highCount} High
+                {hasEventsData ? highCount : "—"} High
               </span>
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-critical-foreground font-semibold">{criticalCount + highCount} prioritized</span> for triage
+              Recorded events only
             </div>
           </div>
         </div>
@@ -377,19 +320,19 @@ export default function ThreatDetectionPage() {
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-2xl font-bold font-mono text-foreground">
-                {uniqueSources}
+                {hasEventsData ? uniqueSources : "—"}
               </span>
               <span className="text-xs text-muted-foreground">IPs</span>
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              Ingress IPs monitored across perimeter
+              Recorded events only
             </div>
           </div>
         </div>
 
         <div className="ds-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">AI Confidence</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Avg. confidence</span>
             <div className="p-2 bg-emerald-50 text-success-foreground rounded-lg">
               <CheckCircle2 className="w-4 h-4" />
             </div>
@@ -399,10 +342,9 @@ export default function ThreatDetectionPage() {
               <span className="text-2xl font-bold font-mono text-success-foreground">
                 {avgConfidence == null ? "—" : `${avgConfidence}%`}
               </span>
-              <span className="text-xs text-emerald-700 font-semibold">Ensemble</span>
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              Events with recorded confidence
+              Scored, recorded events
             </div>
           </div>
         </div>
@@ -410,7 +352,7 @@ export default function ThreatDetectionPage() {
         <div className="ds-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {modelTelemetry ? modelTelemetry.source === "local_csv" ? "Local sample accuracy" : "Synthetic accuracy" : "Model accuracy"}
+              Sample accuracy
             </span>
             <div className="p-2 bg-purple-50 text-purple-600 rounded-lg">
               <Cpu className="w-4 h-4" />
@@ -419,149 +361,23 @@ export default function ThreatDetectionPage() {
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-2xl font-bold font-mono text-purple-700">
-                {modelTelemetry ? `${modelTelemetry.metrics.accuracy}%` : "—"}
-              </span>
-              <span className="text-xs font-mono font-semibold text-indigo-700">
-                {modelTelemetry ? `${modelTelemetry.metrics.latency_ms}ms` : "—"}
+                {metrics ? `${metrics.accuracy}%` : "—"}
               </span>
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              {modelTelemetry ? `Macro F1 ${modelTelemetry.metrics.f1_score}% · ${modelTelemetry.sample_count.toLocaleString()} flows` : loading ? "Loading model details…" : "Model details unavailable"}
+              {metrics && modelTelemetry ? flowCount(modelTelemetry.sample_count, "labeled") : modelTelemetry ? "No labeled sample" : modelError ? "Model unavailable" : "Loading detector…"}
             </div>
           </div>
         </div>
       </div>
 
-      {modelError && <p role="alert" className="ds-panel p-panel text-sm text-critical-foreground">{modelError}</p>}
-
-      {modelTelemetry && (
-        <section aria-labelledby="threat-model-name" className="ds-panel @container p-4 sm:p-6">
-          <div className="flex flex-col gap-5">
-            <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 @min-[36rem]:grid-cols-[auto_minmax(0,1fr)_auto] @min-[36rem]:gap-y-1">
-              <div className="row-span-2 hidden rounded-xl border border-indigo-200/80 bg-indigo-50 p-2.5 text-indigo-600 @min-[36rem]:block">
-                <Cpu className="size-5" aria-hidden="true" />
-              </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                <h2 id="threat-model-name" className="text-base font-bold text-balance text-foreground wrap-anywhere">
-                  {modelTelemetry.model_name}
-                </h2>
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
-                  v{modelTelemetry.version} · {modelTelemetry.status}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowModelDetails((prev) => !prev)}
-                aria-label={showModelDetails ? "Collapse model details" : "Inspect model details"}
-                aria-expanded={showModelDetails}
-                aria-controls="threat-model-details"
-                className="ds-button ds-button-quiet px-3 @min-[36rem]:row-span-2 @min-[36rem]:self-center"
-              >
-                <span className="@max-[36rem]:hidden">{showModelDetails ? "Collapse" : "Inspect"}</span>
-                <ChevronDown aria-hidden="true" className={`size-4 ${showModelDetails ? "rotate-180" : ""}`} />
-              </button>
-              <p className="col-span-full text-xs leading-5 text-pretty text-muted-foreground wrap-anywhere @min-[36rem]:col-span-1">
-                {modelTelemetry.dataset}
-              </p>
-            </header>
-
-            <dl className="grid divide-y divide-border rounded-lg border border-border bg-background @min-[40rem]:grid-cols-5 @min-[40rem]:divide-x @min-[40rem]:divide-y-0">
-              {[
-                { label: "Accuracy", value: `${modelTelemetry.metrics.accuracy}%` },
-                { label: "Macro precision", value: `${modelTelemetry.metrics.precision}%` },
-                { label: "Macro recall", value: `${modelTelemetry.metrics.recall}%` },
-                { label: "Macro F1", value: `${modelTelemetry.metrics.f1_score}%` },
-                { label: "Batch average", value: `${modelTelemetry.metrics.latency_ms} ms` },
-              ].map(({ label, value }) => (
-                <div key={label} className="flex items-center justify-between gap-1 px-3 py-2 @min-[40rem]:flex-col @min-[40rem]:items-start @min-[40rem]:py-3 @min-[52rem]:px-4">
-                  <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-                  <dd className="text-sm font-bold text-foreground tabular-nums @min-[40rem]:text-base">{value}</dd>
-                </div>
-              ))}
-            </dl>
-
-            <div
-              id="threat-model-details"
-              className={showModelDetails ? "grid grid-cols-1 gap-6 @min-[52rem]:grid-cols-2" : "hidden"}
-            >
-              <div className="min-w-0 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Activity className="w-3.5 h-3.5 text-indigo-600" />
-                  Feature Attribution Weights
-                </h3>
-                <div className="space-y-2.5">
-                  {modelTelemetry.features.map((feat) => (
-                    <div key={feat.name} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-mono font-semibold text-foreground">{feat.name}</span>
-                        <span className="font-mono font-bold text-indigo-700">{feat.importance}%</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-primary transition-[width] duration-200"
-                          style={{ width: `${Math.min(100, feat.importance)}%` }}
-                        />
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">{feat.description}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="min-w-0 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  {modelTelemetry.source === "local_csv" ? "Local evaluation" : "Synthetic evaluation"} · {modelTelemetry.sample_count.toLocaleString()} flows
-                </h3>
-                <dl className="grid gap-2 text-xs sm:grid-cols-2">
-                  <div className="rounded-lg bg-muted p-3">
-                    <dt className="font-semibold">False alarms</dt>
-                    <dd className="mt-1 text-muted-foreground tabular-nums">
-                      {modelTelemetry.metrics.benign_flows
-                        ? `${modelTelemetry.metrics.false_alarms} of ${modelTelemetry.metrics.benign_flows} benign flows`
-                        : "No benign flows in this sample"}
-                    </dd>
-                  </div>
-                  <div className="rounded-lg bg-muted p-3">
-                    <dt className="font-semibold">Missed attacks</dt>
-                    <dd className="mt-1 text-muted-foreground tabular-nums">
-                      {modelTelemetry.metrics.attack_flows
-                        ? `${modelTelemetry.metrics.missed_attacks} of ${modelTelemetry.metrics.attack_flows} attack flows`
-                        : "No attack flows in this sample"}
-                    </dd>
-                  </div>
-                </dl>
-                <div className="overflow-x-auto border border-border rounded-xl bg-card">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-background text-[11px] uppercase text-muted-foreground border-b border-border">
-                      <tr>
-                        <th scope="col" className="px-3.5 py-2.5 font-semibold">Actual / predicted</th>
-                        {modelTelemetry.classes.map((label) => (
-                          <th key={label} scope="col" className="px-3.5 py-2.5 font-semibold text-right">{label}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {modelTelemetry.confusion_matrix.map((row) => (
-                        <tr key={row.actual} className="hover:bg-background/70">
-                          <th scope="row" className="px-3.5 py-2.5 font-semibold text-foreground">{row.actual}</th>
-                          {modelTelemetry.classes.map((label) => (
-                            <td key={label} className={`px-3.5 py-2.5 font-mono text-right tabular-nums ${
-                              label === row.actual ? "bg-success/5 text-success-foreground font-bold"
-                                : row.predicted[label] ? "text-critical-foreground font-bold" : "text-muted-foreground"
-                            }`}>
-                              {row.predicted[label]}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+      <ModelEvaluation
+        model={modelTelemetry}
+        error={uploadedModel ? "" : modelError}
+        onEvaluated={setUploadedModel}
+        onClear={() => setUploadedModel(null)}
+        onRetry={() => { setModelError(""); void fetchModel(); }}
+      />
 
       <section aria-labelledby="detected-threats" className="ds-panel min-w-0 overflow-hidden">
         <div>
@@ -574,15 +390,8 @@ export default function ThreatDetectionPage() {
                 </span>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Real-time classification records from SentinelX inspection engine. Click status badges to triage.
+                Simulated events are marked. Select a status to update an event.
               </p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {modelTelemetry ? "Model evaluated" : "Evaluation unavailable"}
-              </span>
             </div>
           </div>
 
@@ -677,6 +486,10 @@ export default function ThreatDetectionPage() {
                       </div>
                     </td>
                   </tr>
+                ) : threats.length === 0 ? (
+                  <tr><td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
+                    {streamError ? "Event history unavailable." : "No events yet."}
+                  </td></tr>
                 ) : filteredThreats.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
@@ -746,8 +559,8 @@ export default function ThreatDetectionPage() {
                           </div>
                         </td>
 
-                        <td className="px-2.5 py-2.5 whitespace-nowrap font-mono text-muted-foreground text-[11px] max-w-[130px] truncate" title={row.destination}>
-                          {row.destination}
+                        <td className="px-2.5 py-2.5 whitespace-nowrap font-mono text-muted-foreground text-[11px] max-w-[130px] truncate" title={row.destination ?? undefined}>
+                          {row.destination || "—"}
                         </td>
 
                         <td className="px-2.5 py-2.5 whitespace-nowrap">
@@ -820,7 +633,7 @@ export default function ThreatDetectionPage() {
 
                         <td className="pl-2.5 pr-5 py-2.5 whitespace-nowrap text-right">
                           <Link
-                            href={`/assistant?q=Analyze attack event ${row.id} of type ${row.type} from IP ${row.source} directed at ${row.destination} and suggest immediate mitigation.`}
+                            href={`/assistant?q=Analyze attack event ${row.id} of type ${row.type} from IP ${row.source}${row.destination ? ` directed at ${row.destination}` : ""} and suggest immediate mitigation.`}
                             className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-primary/5 hover:bg-primary hover:text-white text-primary border border-primary/20 rounded-md transition-all"
                           >
                             <Sparkles className="w-3 h-3" />
@@ -837,10 +650,9 @@ export default function ThreatDetectionPage() {
 
           <div className="p-4 border-t border-border bg-background/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>
-              Displaying {filteredThreats.length} of {threats.length} recorded threat incidents
+              Displaying {filteredThreats.length} of {threats.length} events
             </span>
             <div className="flex items-center gap-3">
-              <span className="font-mono text-[11px]">{modelTelemetry ? "Model evaluated" : "Evaluation unavailable"}</span>
               <button
                 onClick={handleManualRefresh}
                 className="text-primary hover:underline font-semibold flex items-center gap-1"
