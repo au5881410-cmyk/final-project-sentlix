@@ -17,7 +17,6 @@ import {
   RefreshCw,
   Sparkles,
   ChevronDown,
-  ChevronUp,
   Radio,
   Server,
   Loader2,
@@ -322,9 +321,7 @@ export default function ThreatDetectionPage() {
       <TrafficSimulator onComplete={fetchThreats} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <div
-          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
-        >
+        <div className="ds-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Total Events</span>
             <div className="p-2 bg-blue-50 text-primary rounded-lg">
@@ -348,9 +345,7 @@ export default function ThreatDetectionPage() {
           </div>
         </div>
 
-        <div
-          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
-        >
+        <div className="ds-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Critical Threats</span>
             <div className="p-2 bg-red-50 text-critical-foreground rounded-lg">
@@ -372,9 +367,7 @@ export default function ThreatDetectionPage() {
           </div>
         </div>
 
-        <div
-          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
-        >
+        <div className="ds-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Unique Sources</span>
             <div className="p-2 bg-amber-50 text-warning-foreground rounded-lg">
@@ -394,9 +387,7 @@ export default function ThreatDetectionPage() {
           </div>
         </div>
 
-        <div
-          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
-        >
+        <div className="ds-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">AI Confidence</span>
             <div className="p-2 bg-emerald-50 text-success-foreground rounded-lg">
@@ -416,9 +407,7 @@ export default function ThreatDetectionPage() {
           </div>
         </div>
 
-        <div
-          className="ds-panel min-w-0 overflow-hidden p-4 flex flex-col justify-between"
-        >
+        <div className="ds-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {modelTelemetry ? modelTelemetry.source === "local_csv" ? "Local sample accuracy" : "Synthetic accuracy" : "Model accuracy"}
@@ -446,71 +435,56 @@ export default function ThreatDetectionPage() {
       {modelError && <p role="alert" className="ds-panel p-panel text-sm text-critical-foreground">{modelError}</p>}
 
       {modelTelemetry && (
-        <section
-          className="ds-panel min-w-0 overflow-hidden p-5 sm:p-6"
-        >
-
-          <div className="space-y-5">
-            <div className={`flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${showModelDetails ? "border-b border-border/60 pb-3.5" : ""}`}>
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="p-2 bg-indigo-50 border border-indigo-200/80 text-indigo-600 rounded-xl shrink-0">
-                  <Cpu className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-foreground">
-                      {modelTelemetry.model_name}
-                    </h2>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                      v{modelTelemetry.version} · {modelTelemetry.status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">{modelTelemetry.dataset}</p>
-                </div>
+        <section aria-labelledby="threat-model-name" className="ds-panel @container p-4 sm:p-6">
+          <div className="flex flex-col gap-5">
+            <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 @min-[36rem]:grid-cols-[auto_minmax(0,1fr)_auto] @min-[36rem]:gap-y-1">
+              <div className="row-span-2 hidden rounded-xl border border-indigo-200/80 bg-indigo-50 p-2.5 text-indigo-600 @min-[36rem]:block">
+                <Cpu className="size-5" aria-hidden="true" />
               </div>
-
-              <div className="flex flex-wrap items-center gap-2 text-xs font-mono shrink-0">
-                <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
-                  Accuracy: <strong className="text-emerald-700">{modelTelemetry.metrics.accuracy}%</strong>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                <h2 id="threat-model-name" className="text-base font-bold text-balance text-foreground wrap-anywhere">
+                  {modelTelemetry.model_name}
+                </h2>
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
+                  v{modelTelemetry.version} · {modelTelemetry.status}
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
-                  Macro precision <strong className="text-blue-700">{modelTelemetry.metrics.precision}%</strong>
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
-                  Macro recall <strong className="text-primary">{modelTelemetry.metrics.recall}%</strong>
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
-                  Macro F1 <strong className="text-indigo-700">{modelTelemetry.metrics.f1_score}%</strong>
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-background border border-border whitespace-nowrap">
-                  Batch average <strong className="text-foreground">{modelTelemetry.metrics.latency_ms}ms</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowModelDetails((prev) => !prev)}
-                  aria-expanded={showModelDetails}
-                  aria-controls="threat-model-details"
-                  className="ds-button ds-button-quiet px-2.5 py-1.5 font-sans"
-                >
-                  {showModelDetails ? (
-                    <>
-                      <span>Collapse</span>
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    </>
-                  ) : (
-                    <>
-                      <span>Inspect</span>
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    </>
-                  )}
-                </button>
               </div>
-            </div>
+              <button
+                type="button"
+                onClick={() => setShowModelDetails((prev) => !prev)}
+                aria-label={showModelDetails ? "Collapse model details" : "Inspect model details"}
+                aria-expanded={showModelDetails}
+                aria-controls="threat-model-details"
+                className="ds-button ds-button-quiet px-3 @min-[36rem]:row-span-2 @min-[36rem]:self-center"
+              >
+                <span className="@max-[36rem]:hidden">{showModelDetails ? "Collapse" : "Inspect"}</span>
+                <ChevronDown aria-hidden="true" className={`size-4 ${showModelDetails ? "rotate-180" : ""}`} />
+              </button>
+              <p className="col-span-full text-xs leading-5 text-pretty text-muted-foreground wrap-anywhere @min-[36rem]:col-span-1">
+                {modelTelemetry.dataset}
+              </p>
+            </header>
 
-            <div id="threat-model-details" hidden={!showModelDetails}>
-              {showModelDetails && (
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-              <div className="space-y-3">
+            <dl className="grid divide-y divide-border rounded-lg border border-border bg-background @min-[40rem]:grid-cols-5 @min-[40rem]:divide-x @min-[40rem]:divide-y-0">
+              {[
+                { label: "Accuracy", value: `${modelTelemetry.metrics.accuracy}%` },
+                { label: "Macro precision", value: `${modelTelemetry.metrics.precision}%` },
+                { label: "Macro recall", value: `${modelTelemetry.metrics.recall}%` },
+                { label: "Macro F1", value: `${modelTelemetry.metrics.f1_score}%` },
+                { label: "Batch average", value: `${modelTelemetry.metrics.latency_ms} ms` },
+              ].map(({ label, value }) => (
+                <div key={label} className="flex items-center justify-between gap-1 px-3 py-2 @min-[40rem]:flex-col @min-[40rem]:items-start @min-[40rem]:py-3 @min-[52rem]:px-4">
+                  <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+                  <dd className="text-sm font-bold text-foreground tabular-nums @min-[40rem]:text-base">{value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div
+              id="threat-model-details"
+              className={showModelDetails ? "grid grid-cols-1 gap-6 @min-[52rem]:grid-cols-2" : "hidden"}
+            >
+              <div className="min-w-0 space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5 text-indigo-600" />
                   Feature Attribution Weights
@@ -534,7 +508,7 @@ export default function ThreatDetectionPage() {
                 </div>
               </div>
 
-              <div className="space-y-3">
+              <div className="min-w-0 space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   {modelTelemetry.source === "local_csv" ? "Local evaluation" : "Synthetic evaluation"} · {modelTelemetry.sample_count.toLocaleString()} flows
                 </h3>
@@ -584,8 +558,6 @@ export default function ThreatDetectionPage() {
                   </table>
                 </div>
               </div>
-              </div>
-              )}
             </div>
           </div>
         </section>
